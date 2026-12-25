@@ -40,6 +40,7 @@ from supernode_sim.api import simulate_layer
 from supernode_sim.backends.utils import compute_attention_flops
 from supernode_sim.config import load_config
 from supernode_sim.types import CachePolicy, HardwareConfig, ParallelConfig, SimulationConfig, WorkloadConfig
+from hacmo.overall.breakdown import attention_profile
 from hacmo.attention.tp1_core.generate_tp1_final_pack import (
     estimate_latency as estimate_tp1_attention_latency,
     get_hit_rate as get_tp1_hit_rate,
@@ -488,6 +489,8 @@ class OverallRebuttalRunner:
                 for key in ["ls_vllm", "moentwine", "waferllm", "hacmo"]:
                     scenarios.append(("topology", deepseek, BASELINES[key], topo, batch, 8192, "decode"))
 
+        # Preserve the conference CSV key. The audited TP1 lookup uses the
+        # 16K attention profile here, unlike the 32K context sweep.
         for baseline in BASELINES.values():
             scenarios.append(("breakdown", deepseek, baseline, main_topo, 32, 32768, "decode"))
 
@@ -1279,7 +1282,9 @@ def plot_breakdown(ax, rows: list[dict[str, Any]], colors: dict[str, str], label
     ax.set_xticklabels([labels[k].replace("+", "\n+") for k in bkeys], rotation=18, ha="right")
     ax.tick_params(axis="x", labelsize=7.0)
     ax.set_ylabel("Stack latency (ms)")
-    ax.set_title("(f) DeepSeek component breakdown, ctx=32K")
+    profile = attention_profile(rows)
+    suffix = f" ({profile} attention)" if profile else ""
+    ax.set_title(f"(f) DeepSeek component breakdown{suffix}")
     ax.grid(axis="y", alpha=0.25, linewidth=0.5)
     ax.legend(loc="upper right", frameon=False, fontsize=6.8)
 
@@ -1619,6 +1624,10 @@ def write_metadata(
             for k, v in PACKS.items()
         },
         "tp1_csv": str(TP1_CSV),
+        "breakdown_panel": {
+            "requested_contexts": sorted({int(r["context_len"]) for r in rows if r["scenario"] == "breakdown"}),
+            "attention_profile": attention_profile(r for r in rows if r["scenario"] == "breakdown"),
+        },
         "semantics": {
             "primary_metrics": "decode-only TPOT/TPS",
             "tpot": "full decode-stage service time per output token at stated B/worker",

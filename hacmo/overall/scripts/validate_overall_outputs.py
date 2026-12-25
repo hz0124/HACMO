@@ -567,7 +567,7 @@ def check_breakdown_semantics(rows: list[dict[str, str]], errors: list[str]) -> 
         if row["model"] != "DeepSeek-V3.2":
             errors.append(f"{ident}: breakdown should be DeepSeek-only")
         if int_float(row["context_len"]) != 32768:
-            errors.append(f"{ident}: breakdown context must be 32768")
+            errors.append(f"{ident}: expected archived breakdown request key context_len=32768")
         total_components = (
             float(row["attention_matrix_stack_ms"])
             + float(row["kv_attention_stack_ms"])

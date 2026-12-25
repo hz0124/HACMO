@@ -15,3 +15,18 @@ See [reproduction](../../docs/REPRODUCING.md),
 [source map](../../docs/repository-map.md) for dependencies and outputs.
 Optional exploratory helpers retain historical input defaults; the `ae/`
 workflow supplies explicit paths for the supported conference experiment.
+
+## Figure 9(e)
+
+The conference breakdown uses the **16K attention profile** at 32 requests
+per worker. The archived `context_len=32768` records the requested length.
+The TP1 lookup selected `context=16k` in `attn_source` for all six methods.
+For 32K latency, use the 32K `context_tps` rows from Figure 9(c).
+
+To compare panels at exactly the same operating point, add
+`--extra-breakdown-context 16384` to `ae/build_paper_results.py`. This writes
+`figure9_overall_breakdown_16384.{png,pdf}` alongside the conference plot
+using the six 16K rows from panel (c) for panel (e). In the reference table,
+only WaferLLM differs between the two breakdowns. Its context sweep uses the
+deployment collective, while the conference breakdown uses the two-tree
+estimate.

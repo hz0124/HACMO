@@ -59,8 +59,10 @@ records.
   batch-64 TP2 pack.
 - **Figure 9:** recompute DeepSeek with the new batch-32 TP2 pack, TP1 source
   pack, and TP3 final pack; also consume archived service curves and H200
-  baselines. Qwen/Llama use bundled support packs. Contexts 32K/64K include
-  extrapolation beyond the compact measured profile range.
+  baselines. Qwen/Llama use bundled support packs. The 32K/64K context
+  sweep extrapolates beyond the compact measured profile range.
+  [Panel (e)](../hacmo/overall/README.md#figure-9e) uses 16K attention
+  profiles despite its archived 32K request key.
 - **Quick check:** regenerate figures from archived reference tables. This
   verifies installation and aggregation; full execution is a separate step.
 - **Optional source:** DSE, hardware-analysis, sensitivity, and profile-processing

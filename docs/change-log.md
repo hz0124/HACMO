@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Identify the 16K attention profile in Figure 9(e) and provide an optional
+  breakdown from the context sweep. Clarify that the 2.03× throughput gain
+  includes both mapping and interconnect changes.
 - Clarify how the Figure 12 crossbar policies differ from Algorithm 2 and
   which baselines the reported MoE latency reductions use.
 - Align the TP3 metadata and expected results with the Figure 12 policy names.

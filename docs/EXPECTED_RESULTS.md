@@ -19,11 +19,12 @@ then computes and prints the following paper-facing checks.
 | 12 | `max((1 - Full / Rail+Mapping) * 100)` | `19.0%` |
 | 12 | `mean((1 - Full / Rail+Mapping) * 100)` | `11.1%` |
 
-Both Figure 9 checks are read off the same model-comparison configuration:
-three models at context 8192 and 32 requests per worker. The Overall table also
-contains a batch sweep whose best software speedup is higher, and quoting the
-sweep for one claim and the model comparison for the other would make the two
-numbers incomparable, so the audit uses the model-comparison rows for both.
+Both Figure 9(a) checks use the three `model_compare` workloads at 8K context
+and 32 requests per worker. Both maxima occur on DeepSeek-V3.2. The **2.03×**
+throughput gain compares the full HACMO design with vLLM+LS on Rail. It
+includes mapping, runtime scheduling and crossbar bandwidth allocation.
+The batch sweep and [latency breakdown](../hacmo/overall/README.md#figure-9e)
+are separate from these checks.
 
 Figure 10's average speedup is the arithmetic mean of the 16
 per-configuration speedups `C/O`, matching the paper's aggregation. It is

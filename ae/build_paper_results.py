@@ -6,6 +6,8 @@ from __future__ import annotations
 import argparse
 import csv
 import json
+import math
+import sys
 from collections import defaultdict
 from dataclasses import asdict, dataclass
 from pathlib import Path
@@ -17,6 +19,11 @@ import matplotlib
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 import numpy as np
+
+if __package__ in (None, ""):
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+
+from hacmo.overall.breakdown import attention_profile
 
 
 @dataclass(frozen=True)
@@ -74,6 +81,10 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--tp3-csv", required=True)
     parser.add_argument("--overall-csv", required=True)
     parser.add_argument("--output-dir", required=True)
+    parser.add_argument(
+        "--extra-breakdown-context", type=int, metavar="TOKENS",
+        help="Also render Figure 9 with panel (e) taken directly from a context sweep point, e.g. 16384.",
+    )
     return parser.parse_args()
 
 
@@ -143,7 +154,7 @@ def compute_claims(
 
     return [
         Claim(9, "overall_vs_dgx_max", "Maximum HACMO throughput speedup over vLLM+DGX", "max(HACMO_TPS / DGX_TPS) over models", len(vs_dgx), max(vs_dgx), "x", 8.90, 0.445),
-        Claim(9, "overall_vs_ls_max", "Maximum HACMO software speedup on the same layered supernode", "max(HACMO_TPS / vLLM+LS_TPS) over models", len(vs_ls), max(vs_ls), "x", 2.03, 0.1015),
+        Claim(9, "overall_vs_ls_max", "Maximum HACMO throughput speedup over vLLM+LS (Rail), including mapping, scheduling and crossbar allocation", "max(HACMO_TPS / vLLM+LS_TPS) over models", len(vs_ls), max(vs_ls), "x", 2.03, 0.1015),
         Claim(10, "tp1_full_reduction_max", "Maximum sparse-attention latency reduction from the full executor", "max((1 - O/C) * 100) over 16 groups", len(tp1_full), max((1.0 - value) * 100.0 for value in tp1_full), "%", 63.5, 3.175),
         Claim(10, "tp1_static_reduction_avg", "Average sparse-attention latency reduction from static mapping", "(1 - mean(S/C)) * 100 over 16 groups", len(tp1_static), (1.0 - mean(tp1_static)) * 100.0, "%", 18.9, 0.945),
         Claim(10, "tp1_full_reduction_avg", "Average sparse-attention latency reduction from the full executor", "(1 - mean(O/C)) * 100 over 16 groups", len(tp1_full), (1.0 - mean(tp1_full)) * 100.0, "%", 53.9, 2.695),
@@ -220,7 +231,24 @@ def save_figure(fig: plt.Figure, output_dir: Path, stem: str) -> None:
     plt.close(fig)
 
 
-def render_figure9(rows: list[dict[str, str]], output_dir: Path) -> None:
+def breakdown_rows(rows: list[dict[str, str]], context: int | None = None) -> list[dict[str, str]]:
+    if context is None:
+        selected = [row for row in rows if row["scenario"] == "breakdown"]
+        return sorted(selected, key=lambda row: BASELINE_ORDER.index(row["baseline_key"]))
+    selected = [row for row in rows if row["scenario"] == "context_tps" and int(row["context_len"]) == context]
+    if len(selected) != len(BASELINE_ORDER):
+        raise ValueError(f"expected one context sweep row per baseline at {context} tokens")
+    ordered = [one(selected, "baseline_key", key) for key in BASELINE_ORDER]
+    components = ("attention_matrix_stack_ms", "kv_attention_stack_ms", "moe_compute_stack_ms", "moe_comm_stack_ms")
+    for row in ordered:
+        total = sum(float(row[key]) for key in components)
+        if not math.isclose(total, float(row["tpot_ms"]), rel_tol=5e-6, abs_tol=1e-4):
+            raise ValueError(f"{row['baseline_key']}: breakdown components do not sum to TPOT")
+    return ordered
+
+
+def render_figure9(rows: list[dict[str, str]], output_dir: Path, *, breakdown_context: int | None = None) -> None:
+    breakdown = breakdown_rows(rows, breakdown_context)
     fig = plt.figure(figsize=(15.5, 7.5))
     grid = fig.add_gridspec(2, 3, height_ratios=[1.0, 1.05])
     axes = [fig.add_subplot(grid[0, i]) for i in range(3)]
@@ -278,8 +306,13 @@ def render_figure9(rows: list[dict[str, str]], output_dir: Path) -> None:
     axes[3].set_xticklabels([item.replace("ls_", "").replace("|", "\n") for item in topology_categories])
     style_axis(axes[3], "Normalized decode TPS", "(d) Throughput across supernode scales")
 
-    breakdown = [row for row in rows if row["scenario"] == "breakdown"]
-    breakdown.sort(key=lambda row: BASELINE_ORDER.index(row["baseline_key"]))
+    title = "(e) DeepSeek-V3.2 latency breakdown"
+    stem = "figure9_overall"
+    if breakdown_context is not None:
+        title += f" (panel c, {breakdown_context / 1024:g}K)"
+        stem += f"_breakdown_{breakdown_context}"
+    elif profile := attention_profile(breakdown):
+        title += f" ({profile} attention)"
     x = np.arange(len(breakdown))
     attention = [float(row["attention_matrix_stack_ms"]) + float(row["kv_attention_stack_ms"]) for row in breakdown]
     moe = [float(row["moe_compute_stack_ms"]) + float(row["moe_comm_stack_ms"]) for row in breakdown]
@@ -287,7 +320,7 @@ def render_figure9(rows: list[dict[str, str]], output_dir: Path) -> None:
     axes[4].bar(x, moe, bottom=attention, color="#e9869f", edgecolor="black", label="MoE")
     axes[4].set_xticks(x, [BASELINE_LABELS[row["baseline_key"]] for row in breakdown], rotation=20, ha="right")
     axes[4].legend(fontsize=8)
-    style_axis(axes[4], "TPOT (ms)", "(e) DeepSeek-V3.2 latency breakdown")
+    style_axis(axes[4], "TPOT (ms)", title)
 
     handles, labels = axes[0].get_legend_handles_labels()
     for ax in axes[:4]:
@@ -296,7 +329,7 @@ def render_figure9(rows: list[dict[str, str]], output_dir: Path) -> None:
             legend.remove()
     fig.legend(handles, labels, loc="upper center", ncol=6, frameon=False)
     fig.tight_layout(rect=[0, 0, 1, 0.94])
-    save_figure(fig, output_dir, "figure9_overall")
+    save_figure(fig, output_dir, stem)
 
 
 def render_figure10(rows: list[dict[str, str]], output_dir: Path) -> None:
@@ -415,6 +448,8 @@ def main() -> None:
     claims = compute_claims(tp1, tp2, tp3, overall)
     write_claims(claims, output_dir)
     render_figure9(overall, output_dir)
+    if args.extra_breakdown_context is not None:
+        render_figure9(overall, output_dir, breakdown_context=args.extra_breakdown_context)
     render_figure10(tp1, output_dir)
     render_figure11(tp2, output_dir)
     render_figure12(tp3, output_dir)

@@ -86,7 +86,7 @@ third-party traces remain with their original distributor. See
 
 | Figure | Workflow | Output under `ae/work/` |
 | --- | --- | --- |
-| 9 | Overall performance | `overall/data/simulated_layers.csv` |
+| 9 | [Overall performance](hacmo/overall/README.md#figure-9e) | `overall/data/simulated_layers.csv` |
 | 10 | Sparse-attention mapping (TP1) | `tp1/final/csv/tp1_hybrid_cp2_summary.csv` |
 | 11 | Expert mapping (TP2) | `tp2/camera_ready_pack/paper_figures/paper_figure_summary.csv` |
 | 12 | [Crossbar bandwidth allocation (TP3)](hacmo/interconnect/README.md#crossbar-bandwidth-allocation) | `tp3/final/tp3_metrics.csv` |
