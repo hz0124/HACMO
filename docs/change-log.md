@@ -4,6 +4,7 @@
 
 - Clarify how the Figure 12 crossbar policies differ from Algorithm 2 and
   which baselines the reported MoE latency reductions use.
+- Align the TP3 metadata and expected results with the Figure 12 policy names.
 
 ## Conference source preparation — 2026-10-28
 

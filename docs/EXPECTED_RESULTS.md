@@ -31,6 +31,11 @@ not the reciprocal of the mean normalized latency. The aggregation includes
 the four `128+CP2` hybrid points. The four Figure 10 checks are unchanged from
 the artifact evaluated for MICRO 2026; Technical Point 1 evidence did not move.
 
+In [Figure 12](../hacmo/interconnect/README.md#crossbar-bandwidth-allocation),
+Crossbar uses `port_exit` and Full uses `lane_exit`. All four checks use total
+MoE latency (`total_us`). The 11.1% reduction is the mean of the eight
+per-configuration reductions relative to Rail+Mapping.
+
 The exact computed numbers, sample counts, formulas, tolerances, and statuses
 are saved in `ae/work/paper-results/paper_claims.csv` and `.json`. The four PNG
 and PDF plots in the same directory are generated directly from the final CSVs

@@ -354,8 +354,9 @@ def main() -> None:
             "full_tp2": "TP2 ours_dynamic traffic with lane-level dynamic allocation",
         },
         "paper_facing_warning": (
-            "Use this pack only with manuscript text that explicitly defines "
-            "lane-level or credit-slice dynamic allocation inside each edge-local crossbar."
+            "In Figure 12, Full (lane_exit) models continuous bandwidth shares "
+            "proportional to projected exit bytes in the same window. "
+            "Algorithm 2 assigns whole ports by marginal gain."
         ),
     }
     (output_root / "tp3_run_metadata.json").write_text(
