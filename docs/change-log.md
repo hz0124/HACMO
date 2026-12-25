@@ -1,5 +1,10 @@
 # Change log
 
+## Unreleased
+
+- Clarify how the Figure 12 crossbar policies differ from Algorithm 2 and
+  which baselines the reported MoE latency reductions use.
+
 ## Conference source preparation — 2026-10-28
 
 - Establish camera-ready-v1 as the source baseline using Zenodo API file

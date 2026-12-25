@@ -89,7 +89,7 @@ third-party traces remain with their original distributor. See
 | 9 | Overall performance | `overall/data/simulated_layers.csv` |
 | 10 | Sparse-attention mapping (TP1) | `tp1/final/csv/tp1_hybrid_cp2_summary.csv` |
 | 11 | Expert mapping (TP2) | `tp2/camera_ready_pack/paper_figures/paper_figure_summary.csv` |
-| 12 | Interconnect allocation (TP3) | `tp3/final/tp3_metrics.csv` |
+| 12 | [Crossbar bandwidth allocation (TP3)](hacmo/interconnect/README.md#crossbar-bandwidth-allocation) | `tp3/final/tp3_metrics.csv` |
 
 Plots and the twelve headline-value checks appear in `ae/work/paper-results/`.
 The workflow compares generated tables with `ae/expected-results/`, preserves
