@@ -15,3 +15,11 @@ See [reproduction](../../docs/REPRODUCING.md),
 [source map](../../docs/repository-map.md) for dependencies and outputs.
 Optional exploratory helpers retain historical input defaults; the `ae/`
 workflow supplies explicit paths for the supported conference experiment.
+
+## Prefetch overlap
+
+The [window sweep](experiments/prefetch_window/) repeats the Figure 10
+simulations at four lead times. The [contention experiment](experiments/prefetch_contention/)
+follows expert and KV traffic through shared memory and mesh resources at
+8K, B32. Compare exposed attention time in the first experiment and the
+combined MoE and attention interval in the second.

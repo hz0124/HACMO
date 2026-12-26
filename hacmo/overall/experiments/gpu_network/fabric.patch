@@ -1,0 +1,229 @@
+--- a/astra-sim/extern/network_backend/analytical/common/event-queue/EventQueue.cpp
++++ b/astra-sim/extern/network_backend/analytical/common/event-queue/EventQueue.cpp
+@@ -38,4 +38,5 @@
+
+     // drop processed event list
++    time_index.erase(current_time);
+     event_queue.pop_front();
+ }
+@@ -47,21 +48,11 @@
+     assert(event_time >= current_time);
+
+-    // find the entry to insert event
+-    auto event_list_it = event_queue.begin();
+-    while (event_list_it != event_queue.end() && event_list_it->get_event_time() < event_time) {
+-        event_list_it++;
+-    }
+-
+-    // There can be three scenarios:
+-    // (1) event list matching with event_time is found
+-    // (2) there's no event list matching with event_time
+-    //   (2-1) the event_time requested is
+-    //   larger than the largest event time scheduled
+-    //   (2-2) the event_time requested is
+-    //   smaller than the largest event time scheduled
+-    // for both (2-1) or (2-2), a new event should be created
+-    if (event_list_it == event_queue.end() || event_time < event_list_it->get_event_time()) {
+-        // insert new event_list
++    // Same lower_bound as the original linear scan. Keep the current
++    // bucket indexed until all same-time callbacks, even nested ones, finish.
++    const auto next = time_index.lower_bound(event_time);
++    auto event_list_it = next == time_index.end() ? event_queue.end() : next->second;
++    if (next == time_index.end() || event_time < next->first) {
+         event_list_it = event_queue.insert(event_list_it, EventList(event_time));
++        time_index.emplace_hint(next, event_time, event_list_it);
+     }
+
+--- a/astra-sim/extern/network_backend/analytical/common/network-parser/NetworkParser.cpp
++++ b/astra-sim/extern/network_backend/analytical/common/network-parser/NetworkParser.cpp
+@@ -147,4 +147,11 @@
+     }
+
++    if (topology_name == "LiteNVSwitch") {
++        return TopologyBuildingBlock::LiteNVSwitch;
++    }
++    if (topology_name == "LiteFabric") {
++        return TopologyBuildingBlock::LiteFabric;
++    }
++
+     // shouldn't reach here
+     std::cerr << "[Error] (network/analytical) " << "Topology name " << topology_name << " not supported" << std::endl;
+@@ -172,6 +179,12 @@
+     }
+
+-    // npus_count should be all positive
+-    for (const auto& npus_count : npus_count_per_dim) {
++    // A single Lite domain exercises the same link model as a flat switch.
++    const auto lite = dims_count == 2 && topology_per_dim[0] == TopologyBuildingBlock::LiteNVSwitch &&
++                      topology_per_dim[1] == TopologyBuildingBlock::LiteFabric && !rail_optimized;
++    for (size_t i = 0; i < npus_count_per_dim.size(); ++i) {
++        const auto npus_count = npus_count_per_dim[i];
++        if (lite && i == 1 && npus_count == 1) {
++            continue;
++        }
+         if (npus_count <= 1) {
+             std::cerr << "[Error] (network/analytical) " << "npus_count (" << npus_count << ") should be larger than 1"
+--- a/astra-sim/extern/network_backend/analytical/congestion_aware/network/Device.cpp
++++ b/astra-sim/extern/network_backend/analytical/congestion_aware/network/Device.cpp
+@@ -43,5 +43,6 @@
+ }
+
+-void Device::connect(const DeviceId id, const Bandwidth bandwidth, const Latency latency) noexcept {
++void Device::connect(const DeviceId id, const Bandwidth bandwidth, const Latency latency,
++                     const unsigned lite_lanes) noexcept {
+     assert(id >= 0);
+     assert(bandwidth > 0);
+@@ -52,5 +53,5 @@
+
+     // create link
+-    links[id] = std::make_shared<Link>(bandwidth, latency);
++    links[id] = std::make_shared<Link>(bandwidth, latency, lite_lanes);
+ }
+
+--- a/astra-sim/extern/network_backend/analytical/congestion_aware/network/Link.cpp
++++ b/astra-sim/extern/network_backend/analytical/congestion_aware/network/Link.cpp
+@@ -8,5 +8,7 @@
+ #include "congestion_aware/Chunk.h"
+ #include "congestion_aware/Device.h"
++#include <algorithm>
+ #include <cassert>
++#include <cmath>
+
+ using namespace NetworkAnalytical;
+@@ -38,7 +40,8 @@
+ }
+
+-Link::Link(const Bandwidth bandwidth, const Latency latency) noexcept
++Link::Link(const Bandwidth bandwidth, const Latency latency, const unsigned lite_lanes) noexcept
+     : bandwidth(bandwidth),
+       latency(latency),
++      lane_free(lite_lanes, 0),
+       pending_chunks(),
+       busy(false) {
+@@ -46,10 +49,16 @@
+     assert(latency >= 0);
+
+-    // convert bandwidth from GB/s to B/ns
+-    bandwidth_Bpns = bw_GBps_to_Bpns(bandwidth);
++    // Lite uses decimal GB/s (= B/ns) per lane. Preserve the archived
++    // conversion of nominal rates to 2^30 bytes/s in every original model.
++    bandwidth_Bpns = lane_free.empty() ? bw_GBps_to_Bpns(bandwidth) : bandwidth;
+ }
+
+ void Link::send(std::unique_ptr<Chunk> chunk) noexcept {
+     assert(chunk != nullptr);
++
++    if (!lane_free.empty()) {
++        send_lite(std::move(chunk));
++        return;
++    }
+
+     if (busy) {
+@@ -60,4 +69,19 @@
+         schedule_chunk_transmission(std::move(chunk));
+     }
++}
++
++// At each header arrival reserve only this directed edge, FIFO across all
++// messages using the edge. All lanes on a Lite route have the SAME speed:
++// the head may advance immediately, and each lane stays busy until the tail.
++// A blocked downstream hop can buffer upstream data. No end-to-end reservation,
++// backpressure, packet interleaving or full-message serialization per hop.
++void Link::send_lite(std::unique_ptr<Chunk> chunk) noexcept {
++    const auto now = event_queue->get_current_time();
++    const auto lane = std::min_element(lane_free.begin(), lane_free.end());
++    const auto start = std::max(now, *lane);
++    const auto service = static_cast<EventTime>(std::ceil(chunk->get_size() / bandwidth_Bpns));
++    *lane = start + service;
++    const auto arrival = (chunk->is_final_hop() ? *lane : start) + static_cast<EventTime>(latency);
++    event_queue->schedule_event(arrival, Chunk::chunk_arrived_next_device, chunk.release());
+ }
+
+--- a/astra-sim/extern/network_backend/analytical/congestion_aware/topology/Helper.cpp
++++ b/astra-sim/extern/network_backend/analytical/congestion_aware/topology/Helper.cpp
+@@ -5,4 +5,5 @@
+
+ #include "congestion_aware/Helper.h"
++#include "congestion_aware/LiteFabric.h"
+ #include "congestion_aware/FullyConnected.h"
+ #include "congestion_aware/RailOptimizedSwitchMesh.h"
+@@ -23,4 +24,11 @@
+     const auto bandwidths_per_dim = network_parser.get_bandwidths_per_dim();
+     const auto latencies_per_dim = network_parser.get_latencies_per_dim();
++
++    if (dims_count == 2 && topologies_per_dim[0] == TopologyBuildingBlock::LiteNVSwitch &&
++        topologies_per_dim[1] == TopologyBuildingBlock::LiteFabric && !network_parser.is_rail_optimized()) {
++        return std::make_shared<LiteFabric>(
++            npus_counts_per_dim[0], npus_counts_per_dim[1], bandwidths_per_dim[0],
++            bandwidths_per_dim[1], latencies_per_dim[0], latencies_per_dim[1]);
++    }
+
+     if (network_parser.is_rail_optimized()) {
+--- a/astra-sim/extern/network_backend/analytical/include/astra-network-analytical/common/EventQueue.h
++++ b/astra-sim/extern/network_backend/analytical/include/astra-network-analytical/common/EventQueue.h
+@@ -7,4 +7,5 @@
+
+ #include "common/EventList.h"
++#include <map>
+ #include "common/Type.h"
+
+@@ -59,4 +60,6 @@
+     /// list of EventLists
+     std::list<EventList> event_queue;
++    // Non-owning index. Callback ordering still belongs to EventList.
++    std::map<EventTime, std::list<EventList>::iterator> time_index;
+ };
+
+--- a/astra-sim/extern/network_backend/analytical/include/astra-network-analytical/common/Type.h
++++ b/astra-sim/extern/network_backend/analytical/include/astra-network-analytical/common/Type.h
+@@ -32,5 +32,5 @@
+
+ /// Basic multi-dimensional topology building blocks
+-enum class TopologyBuildingBlock { Undefined, Ring, FullyConnected, Switch, Mesh };
++enum class TopologyBuildingBlock { Undefined, Ring, FullyConnected, Switch, Mesh, LiteNVSwitch, LiteFabric };
+
+ }  // namespace NetworkAnalytical
+--- a/astra-sim/extern/network_backend/analytical/include/astra-network-analytical/congestion_aware/Chunk.h
++++ b/astra-sim/extern/network_backend/analytical/include/astra-network-analytical/congestion_aware/Chunk.h
+@@ -67,4 +67,7 @@
+     [[nodiscard]] bool arrived_dest() const noexcept;
+
++    // A cut-through last hop delivers the tail to the application.
++    [[nodiscard]] bool is_final_hop() const noexcept { return route.size() == 2; }
++
+     /**
+      * Get the size of the chunk
+--- a/astra-sim/extern/network_backend/analytical/include/astra-network-analytical/congestion_aware/Device.h
++++ b/astra-sim/extern/network_backend/analytical/include/astra-network-analytical/congestion_aware/Device.h
+@@ -50,5 +50,5 @@
+      * @param latency latency of the link
+      */
+-    void connect(DeviceId id, Bandwidth bandwidth, Latency latency) noexcept;
++    void connect(DeviceId id, Bandwidth bandwidth, Latency latency, unsigned lite_lanes = 0) noexcept;
+
+   private:
+--- a/astra-sim/extern/network_backend/analytical/include/astra-network-analytical/congestion_aware/Link.h
++++ b/astra-sim/extern/network_backend/analytical/include/astra-network-analytical/congestion_aware/Link.h
+@@ -10,4 +10,5 @@
+ #include "congestion_aware/Type.h"
+ #include <memory>
++#include <vector>
+
+ using namespace NetworkAnalytical;
+@@ -42,5 +43,5 @@
+      * @param latency latency of the link
+      */
+-    Link(Bandwidth bandwidth, Latency latency) noexcept;
++    Link(Bandwidth bandwidth, Latency latency, unsigned lite_lanes = 0) noexcept;
+
+     /**
+@@ -89,4 +90,9 @@
+     Latency latency;
+
++    // Empty for original store-and-forward links. A Lite lane carries
++    // one flow at a time at the per-lane rate, independently of reverse traffic.
++    std::vector<EventTime> lane_free;
++    void send_lite(std::unique_ptr<Chunk> chunk) noexcept;
++
+     /// queue of pending chunks
+     std::list<std::unique_ptr<Chunk>> pending_chunks;

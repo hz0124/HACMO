@@ -1,0 +1,7 @@
+# Contiguous GPUs per domain, count of domains. One domain is the flat control.
+# Decimal GB/s per direction per GPU. Propagation/switch overhead in ns per hop.
+# Local: two hops. External: four hops, width parallel lanes at each shared port.
+topology: [LiteNVSwitch, LiteFabric]
+npus_count: [256, 1]
+bandwidth: [180, 50]
+latency: [600, 875]

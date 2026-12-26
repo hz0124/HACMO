@@ -1,0 +1,21 @@
+Frontend:
+  impl: TimedTrace
+  clock_ratio: 1
+  path: empty.trace
+  completion_path: /dev/null
+  issue_width: 16
+  source_issue_width: 0
+MemorySystem:
+  impl: GenericDRAM
+  clock_ratio: 1
+  DRAM:
+    impl: HBM3
+    org: {preset: HBM3_8Gb, channel: 16, channel_width: 128}
+    timing: {preset: HBM3_2Gbps}
+  Controller:
+    impl: Generic
+    Scheduler: {impl: FRFCFS}
+    RefreshManager: {impl: NoRefresh}
+    RowPolicy: {impl: OpenRowPolicy}
+    plugins:
+  AddrMapper: {impl: RoBaRaCoCh}
