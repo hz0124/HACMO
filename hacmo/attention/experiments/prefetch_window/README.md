@@ -120,11 +120,23 @@ the same analytical 15.0994944 µs cost to each B64 method and retains
 its lead. For actual contention during the lead, see the separate
 [shared HBM and mesh replay](../prefetch_contention/).
 
-### Paired spot checks
+### Paired controls
 
-The following simulations replay B, C, S and O for each lead time.
-Percentages are reductions in exposed time. In the first four result
-columns the denominator is C. The last column compares O with S.
+We also reran B, C, S and O at every lead time for all 12 direct cells
+(192 simulations). The 48 O times matched the fixed-control runs. With
+CP2 included, the mean reduction against the rerun C was 53.86% for the
+frozen lead, 51.20% for full, 26.81% for communication and −26.37% for
+zero. With the communication lead, O was slower than the rerun S on
+20×20 at B64 by 4.70% at 8K and 2.01% at 16K.
+
+```bash
+python -m hacmo.attention.experiments.prefetch_window.run --paired --out ae/work/prefetch_paired
+python -m hacmo.attention.experiments.prefetch_window.report --out ae/work/prefetch_paired --cp2
+```
+
+Three examples from the paired grid are shown below. The first four
+columns report exposed time reductions against C. The last compares
+O with S.
 
 | Context, array, batch | Frozen | Full | Communication | Zero | Communication vs S |
 | --- | ---: | ---: | ---: | ---: | ---: |
