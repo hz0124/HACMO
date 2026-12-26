@@ -97,6 +97,19 @@ the reference tables, and exits nonzero on failure. Read the
 [reproduction guide](docs/REPRODUCING.md) for stage dependencies, expected
 differences, and the source of each input.
 
+## Follow-up experiments
+
+The experiments below vary one part of the performance model at a time.
+Each directory gives the assumptions, commands and paired results. Use
+`bash ae/run_full.sh all` above for the conference figures. These optional
+runs write separate outputs and leave the archived tables unchanged.
+
+| Question | Experiment |
+| --- | --- |
+| How does the WaferLLM operator mapping affect decode on one die? | [PE-level attention and routed FFN schedules](hacmo/overall/experiments/waferllm/) |
+| How sensitive are DGX and NVL72 to inter-domain traffic? | [GPU fabric and TP16 replay](hacmo/overall/experiments/gpu_network/) |
+| How much prefetch lead time is useful? | [Figure 10 window sweep](hacmo/attention/experiments/prefetch_window/) and [shared HBM and mesh traffic](hacmo/attention/experiments/prefetch_contention/) |
+
 ## Repository layout
 
 ```text

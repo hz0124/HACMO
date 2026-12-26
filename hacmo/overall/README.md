@@ -16,6 +16,15 @@ See [reproduction](../../docs/REPRODUCING.md),
 Optional exploratory helpers retain historical input defaults; the `ae/`
 workflow supplies explicit paths for the supported conference experiment.
 
+## Follow-up comparisons
+
+The [WaferLLM experiment](experiments/waferllm/) compares two PE schedules
+under the same placement and timing assumptions. The conference baseline
+uses a matrix roofline adjustment and a collective estimate. The
+[GPU network experiment](experiments/gpu_network/) replaces the equivalent
+switch with local and inter-domain paths and varies TP16 separately.
+Each experiment reports its own controls and writes a separate set of tables.
+
 ## Figure 9(e)
 
 The conference breakdown uses the **16K attention profile** at 32 requests

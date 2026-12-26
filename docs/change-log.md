@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- Add optional DeepSeek decode experiments for per-die WaferLLM mapping,
+  DGX and NVL72 network domains, and prefetch overlap. The overlap study
+  separates a lead-time sweep from a joint replay of expert and KV traffic.
+  Keep the conference entry points, simulators and reference tables intact.
+
 - Identify the 16K attention profile in Figure 9(e) and provide an optional
   breakdown from the context sweep. Clarify that the 2.03× throughput gain
   includes both mapping and interconnect changes.
