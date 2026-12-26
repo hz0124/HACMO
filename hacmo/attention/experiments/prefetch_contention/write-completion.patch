@@ -1,0 +1,14 @@
+--- a/src/dram_controller/impl/generic_dram_controller.cpp
++++ b/src/dram_controller/impl/generic_dram_controller.cpp
+@@ -210,5 +210,10 @@
+             pending.push_back(*req_it);
+           } else if (req_it->type_id == Request::Type::Write) {
+-            // TODO: Add code to update statistics
++            // The stock controller drops write callbacks. TimedTrace needs a
++            // completion after write data and recovery have reached DRAM.
++            req_it->depart = m_clk + m_dram->m_timing_vals("nCWL")
++                              + m_dram->m_timing_vals("nBL")
++                              + m_dram->m_timing_vals("nWR");
++            pending.push_back(*req_it);
+           }
+           buffer->remove(req_it);
