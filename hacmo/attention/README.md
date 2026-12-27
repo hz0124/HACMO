@@ -18,8 +18,10 @@ workflow supplies explicit paths for the supported conference experiment.
 
 ## Prefetch overlap
 
-The [window sweep](experiments/prefetch_window/) repeats the Figure 10
-simulations at four lead times. The [contention experiment](experiments/prefetch_contention/)
-follows expert and KV traffic through shared memory and mesh resources at
-8K, B32. Compare exposed attention time in the first experiment and the
-combined MoE and attention interval in the second.
+Figure 10 uses a batch-dependent lead time from an earlier MoE trace
+(227.07 µs at B32). In the [paired sweep](experiments/prefetch_window/),
+the mean exposed attention time reduction over uniform caching is 53.86%
+with the original lead, 51.20% with the final MoE layer duration and 26.81%
+with dispatch and combine alone. The sweep excludes competing MoE traffic.
+A [shared-resource replay](experiments/prefetch_contention/) evaluates
+expert and KV traffic together on one die at 8K, B32.

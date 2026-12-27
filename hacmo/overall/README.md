@@ -16,14 +16,21 @@ See [reproduction](../../docs/REPRODUCING.md),
 Optional exploratory helpers retain historical input defaults; the `ae/`
 workflow supplies explicit paths for the supported conference experiment.
 
-## Follow-up comparisons
+## Figure 9 baselines
 
-The [WaferLLM experiment](experiments/waferllm/) compares two PE schedules
-under the same placement and timing assumptions. The conference baseline
-uses a matrix roofline adjustment and a collective estimate. The
-[GPU network experiment](experiments/gpu_network/) replaces the equivalent
-switch with local and inter-domain paths and varies TP16 separately.
-Each experiment reports its own controls and writes a separate set of tables.
+For DeepSeek-V3.2 at 8K and B32, Figure 9(a) estimates throughput from
+the combined latency of core attention over selected KV entries,
+attention collectives, and routed MoE computation and communication.
+
+- **GPU network.** The conference model uses an equivalent switch. With
+  [separate network domains and TP16](experiments/gpu_network/), simulated
+  throughput falls by 0.91% on DGX-Lite and 49.37% on NVL72-Lite at this
+  point. The NVL72 result depends on the assumed 50 GB/s external link.
+- **WaferLLM.** The conference implementation approximates the core mapping
+  described in Section VIII with a compute adjustment and a collective
+  estimate. The [PE-level study](experiments/waferllm/) compares two
+  schedules under common assumptions. Their ordering depends on reduction
+  fragment size. Both omit the inter-die attention collective used in Figure 9.
 
 ## Figure 9(e)
 

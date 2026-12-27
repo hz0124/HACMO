@@ -86,8 +86,8 @@ third-party traces remain with their original distributor. See
 
 | Figure | Workflow | Output under `ae/work/` |
 | --- | --- | --- |
-| 9 | [Overall performance](hacmo/overall/README.md#figure-9e) | `overall/data/simulated_layers.csv` |
-| 10 | Sparse-attention mapping (TP1) | `tp1/final/csv/tp1_hybrid_cp2_summary.csv` |
+| 9 | [Overall performance](hacmo/overall/README.md#figure-9e) · [Baseline assumptions](hacmo/overall/README.md#figure-9-baselines) | `overall/data/simulated_layers.csv` |
+| 10 | Sparse-attention mapping (TP1) · [Prefetch timing](hacmo/attention/README.md#prefetch-overlap) | `tp1/final/csv/tp1_hybrid_cp2_summary.csv` |
 | 11 | Expert mapping (TP2) | `tp2/camera_ready_pack/paper_figures/paper_figure_summary.csv` |
 | 12 | [Crossbar bandwidth allocation (TP3)](hacmo/interconnect/README.md#crossbar-bandwidth-allocation) | `tp3/final/tp3_metrics.csv` |
 
@@ -96,19 +96,6 @@ The workflow compares generated tables with `ae/expected-results/`, preserves
 the reference tables, and exits nonzero on failure. Read the
 [reproduction guide](docs/REPRODUCING.md) for stage dependencies, expected
 differences, and the source of each input.
-
-## Follow-up experiments
-
-The experiments below vary one part of the performance model at a time.
-Each directory gives the assumptions, commands and paired results. Use
-`bash ae/run_full.sh all` above for the conference figures. These optional
-runs write separate outputs and leave the archived tables unchanged.
-
-| Question | Experiment |
-| --- | --- |
-| How does the WaferLLM operator mapping affect decode on one die? | [PE-level attention and routed FFN schedules](hacmo/overall/experiments/waferllm/) |
-| How sensitive are DGX and NVL72 to inter-domain traffic? | [GPU fabric and TP16 replay](hacmo/overall/experiments/gpu_network/) |
-| How much prefetch lead time is useful? | [Figure 10 window sweep](hacmo/attention/experiments/prefetch_window/) and [shared HBM and mesh traffic](hacmo/attention/experiments/prefetch_contention/) |
 
 ## Repository layout
 

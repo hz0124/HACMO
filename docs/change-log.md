@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Link the Figure 9 baseline assumptions and Figure 10 prefetch timings
+  from the reproduction table. Summarize the controls in each module.
+
 - Add optional DeepSeek decode experiments for per-die WaferLLM mapping,
   DGX and NVL72 network domains, and prefetch overlap. The overlap study
   separates a lead-time sweep from a joint replay of expert and KV traffic.
