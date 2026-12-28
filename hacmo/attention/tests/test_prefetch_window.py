@@ -49,6 +49,29 @@ class WindowTest(unittest.TestCase):
             for method in "BCSO":
                 self.assertAlmostEqual(row[method + "_us"], float(reference[method + "_us"]))
 
+    def test_figure9a_replaces_only_exposed_attention(self):
+        tp1 = run.extract(run.read(ROOT / run.REFERENCE / "tp1_audited_metrics.csv"), ("8k", 68, 32))
+        leads = run.durations(32, {32: float(tp1["O"]["preceding_phase_us_per_window"])},
+                              run.read(ROOT / "ae/expected-results/tp3/tp3_metrics.csv"))
+        rows = [dict(context="8k", side="68", batch="32", variant=name, controls="paired",
+                     lead_us=lead, B_us=tp1["B"]["mean_exposed_us"], O_us=tp1["O"]["mean_exposed_us"])
+                for name, lead in leads.items()]
+        # A different lead alone must not change TPOT. Inject independent B and O deltas.
+        comm = next(r for r in rows if r["variant"] == "communication")
+        comm.update(B_us=float(comm["B_us"]) + 1, O_us=float(comm["O_us"]) + 2)
+        frozen, full, limited, zero = report.project_figure9a(rows + [dict(rows[0], side="20")])
+        self.assertEqual(frozen["hacmo_ms"], 4.818405)
+        self.assertEqual(full["hacmo_ms"], frozen["hacmo_ms"])
+        self.assertEqual(zero["ls_vllm_ms"], frozen["ls_vllm_ms"])
+        self.assertAlmostEqual(limited["hacmo_ms"], 4.818405 + 0.122)
+        self.assertAlmostEqual(limited["ls_vllm_ms"], 9.76004 + 0.061)
+        self.assertAlmostEqual(limited["hacmo_vs_dgx"], 42.889048 / (4.818405 + 0.122))
+        self.assertAlmostEqual(limited["hacmo_vs_ls_vllm"], (9.76004 + 0.061) / (4.818405 + 0.122))
+        for bad in (rows[:-1], rows + rows[:1], [dict(r, controls="fixed") for r in rows],
+                    [dict(rows[0], O_us="nan"), *rows[1:]]):
+            with self.assertRaises(ValueError):
+                list(report.project_figure9a(bad))
+
     def test_trace_round_trip_and_release_times(self):
         tp1 = replay.tp1
         layers = {i: SimpleNamespace(decode_indices=[[1, 2], [1, 2]]) for i in (0, 30, 60)}

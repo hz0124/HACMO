@@ -8,7 +8,7 @@ import math
 from pathlib import Path
 from statistics import mean
 
-from .run import GRID, REFERENCE, VARIANTS, require
+from .run import GRID, REFERENCE, VARIANTS, extract, read, require
 
 ORDER = ("frozen", "full", "communication", "zero")
 
@@ -101,6 +101,46 @@ def project_cp2(rows):
                    **compare(times, frozen[row["context"], row["side"]]))
 
 
+def project_figure9a(rows):
+    """Replace only the TP1 exposure in the archived DeepSeek 8K B32 decode point."""
+    from hacmo.overall.scripts.run_overall_rebuttal import ATTENTION_TP1_METHOD, MODELS
+
+    cell = ("8k", 68, 32)
+    group = [r for r in rows if (r["context"], int(r["side"]), int(r["batch"])) == cell]
+    paired = {r["variant"]: r for r in group}
+    require(len(group) == len(ORDER) and set(paired) == set(ORDER)
+            and all(r["controls"] == "paired" for r in group),
+            "Figure 9(a) requires all four paired leads for 8k,68,32")
+
+    tp1 = extract(read(REFERENCE / "tp1_audited_metrics.csv"), cell)
+    require(float(paired["frozen"]["lead_us"]) == float(tp1["O"]["preceding_phase_us_per_window"]),
+            "Frozen lead differs from the TP1 reference")
+    overall = read(REFERENCE.parents[1] / "overall/simulated_layers.csv")
+    keys = {"dgx", "ls_vllm", "hacmo"}
+    point = [r for r in overall if r["scenario"] == "model_compare" and r["model_key"] == "deepseek_v32"
+             and r["phase"] == "decode" and int(r["context_len"]) == 8192
+             and int(r["batch_per_worker"]) == 32 and r["baseline_key"] in keys]
+    base = {r["baseline_key"]: float(r["tpot_ms"]) for r in point}
+    require(len(point) == len(keys) and set(base) == keys and len({r["global_batch"] for r in point}) == 1,
+            "Missing or inconsistent Figure 9(a) references")
+    layers = MODELS["deepseek_v32"].layers
+    for name in ORDER:
+        row = paired[name]
+        lead = float(row["lead_us"])
+        require(math.isfinite(lead) and lead >= 0, "Invalid lead time")
+        ms = base.copy()
+        for key in ("ls_vllm", "hacmo"):
+            method = ATTENTION_TP1_METHOD[key]
+            exposure = float(row[method + "_us"])
+            require(math.isfinite(exposure) and exposure > 0, "Invalid TP1 exposure")
+            # The replay already removed the lead. Preserve MoE and the attention collective.
+            ms[key] += layers * (exposure - float(tp1[method]["mean_exposed_us"])) / 1000
+        require(all(math.isfinite(t) and t > 0 for t in ms.values()), "Invalid projected TPOT")
+        yield dict(variant=name, lead_us=lead, B_us=row["B_us"], O_us=row["O_us"],
+                   dgx_ms=ms["dgx"], ls_vllm_ms=ms["ls_vllm"], hacmo_ms=ms["hacmo"],
+                   hacmo_vs_dgx=ms["dgx"] / ms["hacmo"], hacmo_vs_ls_vllm=ms["ls_vllm"] / ms["hacmo"])
+
+
 def summarize(out, cp2=False):
     meta = json.loads((out / "inputs.json").read_text())
     cells = list(map(tuple, meta["cells"]))
@@ -127,6 +167,14 @@ def summarize(out, cp2=False):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--out", required=True, type=Path)
-    parser.add_argument("--cp2", action="store_true", help="also project the B64 rows in a separate CSV")
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--cp2", action="store_true", help="also project the B64 rows in a separate CSV")
+    mode.add_argument("--figure9a", action="store_true",
+                      help="estimate the DeepSeek 8K B32 speedups from a paired summary.csv")
     args = parser.parse_args()
-    summarize(args.out, args.cp2)
+    if args.figure9a:
+        output = args.out / "figure9a_estimate.csv"
+        write(output, list(project_figure9a(read(args.out / "summary.csv"))))
+        print(output.read_text(), end="")
+    else:
+        summarize(args.out, args.cp2)

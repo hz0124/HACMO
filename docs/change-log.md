@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Add an optional Figure 9(a) estimate for DeepSeek 8K, B32 from the paired
+  prefetch lead-time sweep. The paper workflow and reference tables are unchanged.
+
 - Link the Figure 9 baseline assumptions and Figure 10 prefetch timings
   from the reproduction table. Summarize the controls in each module.
 

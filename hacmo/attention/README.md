@@ -19,7 +19,10 @@ workflow supplies explicit paths for the supported conference experiment.
 ## Prefetch overlap
 
 Figure 10 uses a batch-dependent lead time from an earlier MoE trace
-(227.07 µs at B32). In the [paired sweep](experiments/prefetch_window/),
+(227.07 µs at B32). Using the final MoE layer duration (58.78 µs) leaves
+the [estimated Figure 9(a) speedups](experiments/prefetch_window/#figure-9a-estimate-at-deepseek-8k-b32)
+at 8.90× over vLLM+DGX and 2.03× over vLLM+LS to two decimals for DeepSeek
+8K, B32. Across the [paired sweep](experiments/prefetch_window/),
 the mean exposed attention time reduction over uniform caching is 53.86%
 with the original lead, 51.20% with the final MoE layer duration and 26.81%
 with dispatch and combine alone. The sweep excludes competing MoE traffic.

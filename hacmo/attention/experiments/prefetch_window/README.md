@@ -103,9 +103,7 @@ stay at their conference times.
 | Communication | 29.84% | 13.42% | 26.81% |
 | Zero | −27.27% | −58.84% | −26.55% |
 
-At 8K, 68×68, B32, shortening the lead from 227.073 to 58.784 µs changes
-O from 20.990 to 20.991 µs. Across the grid the effect varies. With only
-the communication interval, O is slower than S in both 20×20 B64 cells.
+With only the communication interval, O is slower than S in both 20×20 B64 cells.
 With zero lead it is slower in every directly simulated cell.
 
 To reproduce the last column from the completed grid, run
@@ -149,3 +147,32 @@ communication interval, but costs 4.70% more than S. With zero lead, O takes
 longer than C in all three cells. Fixed controls and paired controls can give
 different percentages because rerunning B, C and S shifts their demand
 release times and can change their measured exposed latencies.
+
+### Figure 9(a) estimate at DeepSeek 8K, B32
+
+After the TP1 setup above, run just the 68×68 cell or reuse the paired
+grid by pointing the second command at its output directory.
+
+```bash
+python -m hacmo.attention.experiments.prefetch_window.run --paired --cell 8k,68,32 --out ae/work/prefetch_b32
+python -m hacmo.attention.experiments.prefetch_window.report --out ae/work/prefetch_b32 --figure9a
+```
+
+| Lead | O (µs/layer) | HACMO (ms/token) | vs vLLM+DGX | vs vLLM+LS |
+| --- | ---: | ---: | ---: | ---: |
+| Frozen | 20.990 | 4.818405 | 8.9011× | 2.0256× |
+| Full MoE layer | 20.991 | 4.818465 | 8.9010× | 2.0256× |
+| Communication | 33.084 | 5.556136 | 7.7192× | 1.7566× |
+| Zero | 65.736 | 7.547921 | 5.6822× | 1.2933× |
+
+At this point the last prefetch HBM completion across the six full-lead
+windows was at 38.24 µs, within the 58.78 µs MoE layer. Both speedups
+match the frozen estimates to two decimal places. The paired grid above
+shows how the effect varies with batch, context and array size.
+
+`figure9a_estimate.csv` uses paired `summary.csv` exposures and the archived
+TP1 and Overall tables. For vLLM+LS (B) and HACMO (O), it adds
+`61 × (replayed − archived exposure in µs) / 1000` to the respective
+archived time per token in ms. DGX, MoE and collective costs stay fixed.
+This estimates the effect of lead time alone. The [contention experiment](../prefetch_contention/)
+reports a separate single-die MoE and attention interval.
