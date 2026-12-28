@@ -1,9 +1,9 @@
-# Figure 10 prefetch lead time
+# Prefetch sensitivity to lead time
 
-How much of the reduction in core attention time depends on how early
-prefetch starts? This optional CPU experiment replays the six sampled TP1
-windows under four lead times. It leaves the paper workflow, mappings,
-prefetch decisions and reference tables unchanged.
+This optional Figure 10 experiment varies how early prefetch starts across
+six TP1 windows. It keeps mappings and prefetch decisions fixed and excludes
+competing MoE traffic. A [separate replay](../prefetch_contention/) models
+contention for HBM and mesh bandwidth.
 
 ## Run
 
@@ -38,7 +38,7 @@ Each runs multiple Ramulator2 ports in parallel and writes temporary traces.
 Check memory and disk use before increasing it. `--plan` checks inputs and
 lists the schedule without running either simulator.
 
-## What changes
+## Prefetch windows
 
 | Batch per die | Frozen (µs) | Full (µs) | Communication (µs) | Zero (µs) |
 | --- | ---: | ---: | ---: | ---: |
@@ -46,16 +46,15 @@ lists the schedule without running either simulator.
 | 32 | 227.073091 | 58.783592 | 23.886914 | 0 |
 | 64 | 452.735345 | 108.976208 | 41.939536 | 0 |
 
-- **Frozen** uses `ours_dynamic.total_us` in
-  `ae/data/tp1/tp2_serving_epoch_astra_comm_only_summary.csv`, following TP1.
-  The file name includes `comm_only`, but TP1 reads the total column.
+- **Frozen** is the original TP1 window from an earlier MoE trace. It uses
+  `ours_dynamic.total_us` in `ae/data/tp1/tp2_serving_epoch_astra_comm_only_summary.csv`.
 - **Full** and **communication** borrow `total_us` and `communication_us` from
   `full_tp2` in `ae/expected-results/tp3/tp3_metrics.csv`. Override this with
   `--tp3 ae/work/tp3/final/tp3_metrics.csv` after regenerating TP3. Both input
   tables use topology `16w_4x4_rail_500`. Matching is by batch per die.
   The same duration applies to both contexts and both array sizes.
-- **Zero** starts demand and speculative reads together. Prefetch remains
-  enabled. S is the control that disables it while keeping O's mapping.
+- **Zero** removes the head start by issuing prefetch and demand reads
+  together. **S** disables prefetch while keeping O's mapping.
 
 Each replay uses the canonical accesses and prefetch transfers from
 `--source ae/work/tp1/source` for layers 0, 30 and 60 at decode steps 0 and 1.
@@ -66,10 +65,8 @@ time zero and demand reads after the chosen lead. Ramulator2 HBM completions
 feed the TP1 ASTRA-Sim mesh. Mean exposed time is the sequence wall time less
 six lead intervals, divided by six.
 
-The communication window collapses dispatch and combine into a single
-contiguous interval. These borrowed durations inject no competing MoE traffic
-into HBM or the mesh. They test sensitivity to available time and cannot
-establish that all of this time is usable or that MoE latency stays unchanged.
+The full window assumes the entire modeled MoE layer is available for
+prefetch. The communication window treats dispatch and combine as one interval.
 
 ## Reading the results
 
@@ -91,10 +88,8 @@ source times against the release tables.
 
 ### Full grid with fixed controls
 
-The first two columns average per-cell time reductions over the 12 direct
-simulations for each lead. The last column includes the four analytical
-CP2 points to match the Figure 10 aggregation. The controls in this table
-stay at their conference times.
+Only O is replayed here. The last column includes the four analytical
+CP2 points used in Figure 10.
 
 | Lead | O vs C, 12 cells | O vs S, 12 cells | O vs C, 16 cells including CP2 |
 | --- | ---: | ---: | ---: |
@@ -115,8 +110,7 @@ python -m hacmo.attention.experiments.prefetch_window.report --out ae/work/prefe
 The report writes the four projections per lead to `cp2_projection.csv`
 and the combined means to `hybrid_aggregate.csv`. Each projection adds
 the same analytical 15.0994944 µs cost to each B64 method and retains
-its lead. For actual contention during the lead, see the separate
-[shared HBM and mesh replay](../prefetch_contention/).
+its lead.
 
 ### Paired controls
 
@@ -132,9 +126,7 @@ python -m hacmo.attention.experiments.prefetch_window.run --paired --out ae/work
 python -m hacmo.attention.experiments.prefetch_window.report --out ae/work/prefetch_paired --cp2
 ```
 
-Three examples from the paired grid are shown below. The first four
-columns report exposed time reductions against C. The last compares
-O with S.
+The first four percentages compare O with C. The last compares O with S.
 
 | Context, array, batch | Frozen | Full | Communication | Zero | Communication vs S |
 | --- | ---: | ---: | ---: | ---: | ---: |
@@ -142,11 +134,9 @@ O with S.
 | 8K, 20×20, 64 | 63.53% | 63.52% | 27.51% | −25.61% | −4.70% |
 | 16K, 68×68, 64 | 49.60% | 42.06% | 13.86% | −26.62% | 4.60% |
 
-At the 8K, 20×20, batch-64 peak, O still improves on C with only the
-communication interval, but costs 4.70% more than S. With zero lead, O takes
-longer than C in all three cells. Fixed controls and paired controls can give
-different percentages because rerunning B, C and S shifts their demand
-release times and can change their measured exposed latencies.
+With zero lead, O takes longer than C in all three cells. Rerunning B,
+C and S shifts demand release times, so their latencies can differ from
+the fixed controls.
 
 ### Figure 9(a) estimate at DeepSeek 8K, B32
 
@@ -165,14 +155,12 @@ python -m hacmo.attention.experiments.prefetch_window.report --out ae/work/prefe
 | Communication | 33.084 | 5.556136 | 7.7192× | 1.7566× |
 | Zero | 65.736 | 7.547921 | 5.6822× | 1.2933× |
 
-At this point the last prefetch HBM completion across the six full-lead
-windows was at 38.24 µs, within the 58.78 µs MoE layer. Both speedups
-match the frozen estimates to two decimal places. The paired grid above
-shows how the effect varies with batch, context and array size.
+At this point the last prefetch HBM request across the six full windows
+completed at 38.24 µs, within the 58.78 µs MoE layer. Both speedups match
+the frozen estimates to two decimal places.
 
 `figure9a_estimate.csv` uses paired `summary.csv` exposures and the archived
 TP1 and Overall tables. For vLLM+LS (B) and HACMO (O), it adds
 `61 × (replayed − archived exposure in µs) / 1000` to the respective
-archived time per token in ms. DGX, MoE and collective costs stay fixed.
-This estimates the effect of lead time alone. The [contention experiment](../prefetch_contention/)
-reports a separate single-die MoE and attention interval.
+archived time per token in ms. This estimate holds DGX, MoE and collective
+costs fixed and excludes competing MoE traffic.

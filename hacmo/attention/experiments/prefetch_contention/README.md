@@ -1,10 +1,9 @@
-# Prefetch with shared HBM and mesh traffic
+# Prefetch sensitivity to HBM and mesh contention
 
-The [lead-time sweep](../prefetch_window/) varies when KV demand can
-start. Here we also let expert reads and writes compete with the KV
-requests. The unit of comparison is one MoE interval followed by the
-next sparse attention core on a selected die, in µs. The model excludes
-projections, the indexer and the rest of the decoder.
+This replay complements the [lead-time sweep](../prefetch_window/) by
+letting expert and KV traffic share HBM and mesh bandwidth. We time one
+MoE interval and the next sparse attention core on one die in µs. The
+interval excludes projections, the indexer and the rest of the decoder.
 
 ## Results
 
@@ -18,17 +17,15 @@ steps. Reported times are arithmetic means.
 | O_comm | 83.352 | 39.211 | 122.563 | 123.707 | 39.27% | 3.98% |
 | O_opportunistic | 83.609 | 29.287 | 112.896 | 112.896 | 92.92% | 11.55% |
 
-Both policies improve on S in all 96 paired scenarios. Allowing prefetch
-during expert execution costs 0.257 µs in the MoE phase relative to
-O_comm and saves 9.925 µs in exposed attention. A sufficiently long MoE
-phase alone does not guarantee that useful KV data reaches SRAM on time.
+Both policies improve on S in all 96 pairs. Compared with O_comm, prefetch
+during expert execution adds 0.257 µs to MoE and saves 9.925 µs in exposed
+attention.
 
 The sum ends at the last useful attention computation. The drain column
 also includes outstanding cache fills and unused predictions. Readiness
 counts predictions consumed by this window that reached their target
 SRAM by the end of combine, pooled over all pairs. Each sample starts
-independently with its TP1 placement. These combinations are a sensitivity
-study with reused traces, not 96 independent hardware measurements.
+independently with its TP1 placement.
 
 ## Reproduce
 
