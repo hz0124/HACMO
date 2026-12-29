@@ -30,6 +30,7 @@ sys.path.insert(0, str(REPO_DIR))
 sys.path.insert(0, str(PROJECT_DIR))
 
 from run_tp3_experiment import (  # noqa: E402
+    calibrate_communication,
     load_json,
     load_tp2_metrics,
     normalize_mapping,
@@ -522,8 +523,9 @@ def main() -> None:
                 dispatch_us = sum(dispatch_us_values) / num_windows / max(window_size, 1)
                 combine_us = sum(combine_us_values) / num_windows / max(window_size, 1)
                 analytical_comm = dispatch_us + combine_us
-                ratio = analytical_comm / max(ratio_denominator_comm, 1e-9)
-                calibrated_comm = min(bar2_comm * ratio, bar2_comm)
+                ratio, calibrated_comm = calibrate_communication(
+                    bar2_comm, analytical_comm, ratio_denominator_comm
+                )
                 total_us = bar2_compute + calibrated_comm
                 row = {
                     "topology": topo_label,

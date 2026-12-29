@@ -55,6 +55,12 @@ from supernode_sim.types import (
 # Helpers
 # ---------------------------------------------------------------------------
 
+def calibrate_communication(rail_us: float, analytical_us: float, analytical_rail_us: float) -> Tuple[float, float]:
+    """Scale ASTRA-Sim rail time by the analytical ratio, including slowdowns."""
+    ratio = analytical_us / max(analytical_rail_us, 1e-9)
+    return ratio, rail_us * ratio
+
+
 def read_csv(path: Path) -> List[Dict[str, str]]:
     with path.open(encoding="utf-8") as f:
         return list(csv.DictReader(f))
@@ -424,13 +430,12 @@ def main() -> None:
                     ratio_denominator_comm = crossbar_internal_rail_analytical_comm
                     ratio_denominator_basis = "crossbar_internal_rail"
 
-                naive_ratio = naive_comm["comm_us"] / max(ratio_denominator_comm, 1e-9)
-                dynamic_ratio = dynamic_comm["comm_us"] / max(ratio_denominator_comm, 1e-9)
-
-                # Apply ratio to astra-sim rail comm (bar2_comm)
-                # Crossbar should never be slower than rail — cap at rail comm
-                crossbar_comm_total = min(bar2_comm * naive_ratio, bar2_comm)
-                dynamic_comm_total = min(bar2_comm * dynamic_ratio, bar2_comm)
+                naive_ratio, crossbar_comm_total = calibrate_communication(
+                    bar2_comm, naive_comm["comm_us"], ratio_denominator_comm
+                )
+                dynamic_ratio, dynamic_comm_total = calibrate_communication(
+                    bar2_comm, dynamic_comm["comm_us"], ratio_denominator_comm
+                )
 
                 # Split dispatch/combine proportionally
                 if naive_comm["comm_us"] > 0:
@@ -511,8 +516,9 @@ def main() -> None:
                             sens_denominator = tp2_rail_analytical_comm
                         else:
                             sens_denominator = float(sens_naive["rail_analytical_comm_us"])
-                        ratio = comm_obj["comm_us"] / max(sens_denominator, 1e-9)
-                        calibrated_comm = min(bar2_comm * ratio, bar2_comm)
+                        ratio, calibrated_comm = calibrate_communication(
+                            bar2_comm, comm_obj["comm_us"], sens_denominator
+                        )
                         sensitivity_rows.append({
                             "topology": topo_label,
                             "batch_size": bs,

@@ -489,10 +489,10 @@ class OverallRebuttalRunner:
                 for key in ["ls_vllm", "moentwine", "waferllm", "hacmo"]:
                     scenarios.append(("topology", deepseek, BASELINES[key], topo, batch, 8192, "decode"))
 
-        # Preserve the conference CSV key. The audited TP1 lookup uses the
-        # 16K attention profile here, unlike the 32K context sweep.
+        # Use the longest directly profiled context in the selected TP1 pack.
+        breakdown_context = max(self.tp1_direct_contexts)
         for baseline in BASELINES.values():
-            scenarios.append(("breakdown", deepseek, baseline, main_topo, 32, 32768, "decode"))
+            scenarios.append(("breakdown", deepseek, baseline, main_topo, 32, breakdown_context, "decode"))
 
         rows: list[dict[str, Any]] = []
         seen = set()
@@ -537,8 +537,6 @@ class OverallRebuttalRunner:
             tpot_ms = total_us / 1000.0
             throughput = global_batch * 1e6 / max(total_us, 1e-9)
             prefill_ms = 0.0
-            if scenario == "breakdown" and model.key == "deepseek_v32":
-                attn["source"] += "|retained_from_overall_v11|tp1_final_pack_static_traffic_shared_20260612"
         else:
             prefill = self.prefill_proxy_components(model, baseline, batch_per_worker, context_len, moe)
             attention_matrix_us = model.layers * prefill["attention_matrix_us"]

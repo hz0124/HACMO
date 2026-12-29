@@ -330,9 +330,6 @@ def check_provenance(
                     errors.append(f"{ident}: DeepSeek context-TPS fallback must retain the service-curve or v11 provenance")
                 if "context_tps" not in attn_source:
                     errors.append(f"{ident}: DeepSeek context-TPS attention missing context_tps provenance")
-            elif row["scenario"] == "breakdown":
-                if "tp1_final_pack_static_traffic_shared_20260612" not in attn_source and "retained_from_overall_v11" not in attn_source:
-                    errors.append(f"{ident}: DeepSeek breakdown attention must retain the v11 TP1 fallback provenance")
             elif "tp1_audited_astra_ramulator_trace_driven" not in attn_source and "tp1_measured_h200_flashmla" not in attn_source:
                 errors.append(f"{ident}: DeepSeek decode attention is not current TP1-backed")
             if baseline == "hacmo" and "method=O" not in attn_source and "method_O" not in attn_source:
@@ -566,8 +563,8 @@ def check_breakdown_semantics(rows: list[dict[str, str]], errors: list[str]) -> 
         ident = row_id(row)
         if row["model"] != "DeepSeek-V3.2":
             errors.append(f"{ident}: breakdown should be DeepSeek-only")
-        if int_float(row["context_len"]) != 32768:
-            errors.append(f"{ident}: expected archived breakdown request key context_len=32768")
+        if int_float(row["context_len"]) != 16384 or ";context=16k;" not in row.get("attn_source", "").lower():
+            errors.append(f"{ident}: expected the 16K breakdown profile")
         total_components = (
             float(row["attention_matrix_stack_ms"])
             + float(row["kv_attention_stack_ms"])

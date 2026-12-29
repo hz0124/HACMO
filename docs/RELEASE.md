@@ -61,8 +61,8 @@ records.
   pack, and TP3 final pack; also consume archived service curves and H200
   baselines. Qwen/Llama use bundled support packs. The 32K/64K context
   sweep extrapolates beyond the compact measured profile range.
-  [Panel (e)](../hacmo/overall/README.md#figure-9e) uses 16K attention
-  profiles despite its archived 32K request key.
+  [Panel (e)](../hacmo/overall/README.md#figure-9e) requests the 16K profile
+  directly. The archived 32K request used that same profile for all six methods.
 - **Quick check:** regenerate figures from archived reference tables. This
   verifies installation and aggregation; full execution is a separate step.
 - **Optional source:** DSE, hardware-analysis, sensitivity, and profile-processing

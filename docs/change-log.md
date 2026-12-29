@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- Use the 16K profile for Figure 9(e) and match the [archived rows](RELEASE.md#reproduction-boundary)
+  by their recorded TP1 profile.
+- Remove the Rail latency cap from TP3 calibration. Four random-slice
+  diagnostics change. Figure 12 is unchanged.
+
 - Document prefetch sensitivity to lead time and resource contention. Add
   an optional Figure 9(a) estimate for DeepSeek 8K, B32 from the paired sweep.
 

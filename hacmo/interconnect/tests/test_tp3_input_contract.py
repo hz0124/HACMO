@@ -10,7 +10,14 @@ SCRIPTS = ROOT / "scripts"
 if str(SCRIPTS) not in sys.path:
     sys.path.insert(0, str(SCRIPTS))
 
-from run_tp3_experiment import validate_tp2_handoff
+from run_tp3_experiment import calibrate_communication, validate_tp2_handoff
+
+
+@pytest.mark.parametrize("analytical_us, expected_us", [(15, 30), (20, 40), (25, 50)])
+def test_calibration_preserves_speedups_and_slowdowns(analytical_us, expected_us):
+    ratio, calibrated_us = calibrate_communication(40, analytical_us, 20)
+    assert ratio == analytical_us / 20
+    assert calibrated_us == expected_us
 
 
 def test_tp3_handoff_rejects_missing_batch_runtime_and_traffic(tmp_path: Path) -> None:

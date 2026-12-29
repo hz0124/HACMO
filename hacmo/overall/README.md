@@ -34,15 +34,7 @@ attention collectives, and routed MoE computation and communication.
 
 ## Figure 9(e)
 
-The conference breakdown uses the **16K attention profile** at 32 requests
-per worker. The archived `context_len=32768` records the requested length.
-The TP1 lookup selected `context=16k` in `attn_source` for all six methods.
-For 32K latency, use the 32K `context_tps` rows from Figure 9(c).
-
-To compare panels at exactly the same operating point, add
-`--extra-breakdown-context 16384` to `ae/build_paper_results.py`. This writes
-`figure9_overall_breakdown_16384.{png,pdf}` alongside the conference plot
-using the six 16K rows from panel (c) for panel (e). In the reference table,
-only WaferLLM differs between the two breakdowns. Its context sweep uses the
-deployment collective, while the conference breakdown uses the two-tree
-estimate.
+Figure 9(e) uses the **16K attention profile** at 32 requests per worker
+for all six methods. WaferLLM uses a two-tree reduction in this panel.
+To use the deployment collective from Figure 9(c) instead, run
+`ae/build_paper_results.py` with `--extra-breakdown-context 16384`.

@@ -133,7 +133,7 @@ run_overall() {
   # asserts that the consumed packs carry the authors' own directory names, so
   # it cannot pass for a run that regenerates them under ae/work. The release
   # gate is the table comparison below plus the twelve paper-claim checks.
-  compare overall \
+  compare overall --figure9-profile-key \
     --expected ae/expected-results/overall/simulated_layers.csv \
     --actual ae/work/overall/data/simulated_layers.csv \
     --keys scenario model_key baseline_key topology batch_per_worker context_len \
