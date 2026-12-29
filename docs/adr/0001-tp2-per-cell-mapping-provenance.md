@@ -14,7 +14,7 @@ before replaying its workload.
 
 The [original AE archive](https://doi.org/10.5281/zenodo.22658850) records a
 smaller mean latency reduction when all eight cells shared one placement.
-The [fixed-budget experiment](../../hacmo/moe/README.md#offline-mapping-sensitivity)
+The [fixed-budget experiment](../../hacmo/moe/experiments/mapping_budget.md)
 solves each topology separately. At 16w B16 and B128, both the request cap
 and the solver topology change relative to the conference runs.
 

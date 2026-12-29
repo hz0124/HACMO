@@ -17,24 +17,6 @@ See [reproduction](../../docs/REPRODUCING.md),
 Optional exploratory helpers retain historical input defaults; the `ae/`
 workflow supplies explicit paths for the supported conference experiment.
 
-## Offline mapping sensitivity
-
-We use 96 requests per trace source and solve one placement per topology
-for all four batch sizes (seed 17). The table shows mean / maximum latency
-reductions across the [eight configurations](experiments/mapping_budget.csv).
-
-| Comparison | [Conference](../../docs/adr/0001-tp2-per-cell-mapping-provenance.md) | Fixed budget |
-| --- | ---: | ---: |
-| Fig. 11 · Static+Dynamic vs. vLLM | 33.39% / 44.86% | 34.48% / 44.87% |
-| Fig. 12 · Full vs. Rail+Naive | 41.07% / 49.33% | 41.18% / 49.33% |
-| Fig. 12 · Full vs. Rail+Mapping | 11.08% / 19.00% | 10.11% / 16.46% |
-
-Figure 9(a) peak throughput ratios remain 8.90× over vLLM+DGX and 2.03×
-over vLLM+LS. In Figure 9(d), the largest throughput drop is 6.56% at 16w B16.
-
-```bash
-python -m hacmo.moe.experiments.mapping_budget
-```
-
-After full setup, this optional run writes to `ae/work/moe_mapping_budget/`.
-It reuses the archived TP1 profile and Qwen/Llama support packs.
+An [additional experiment](experiments/mapping_budget.md) measures how MoE
+latency changes when each topology reuses one offline expert placement
+across batch sizes.
