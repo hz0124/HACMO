@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Add a [fixed-budget MoE sensitivity experiment](../hacmo/moe/README.md#offline-mapping-sensitivity) with one placement per topology.
 - Align Figure 9(e) context labels with the 16K profile without changing performance values.
 - Remove the Rail latency cap from TP3 calibration. Four random-slice
   diagnostics change. Figure 12 is unchanged.

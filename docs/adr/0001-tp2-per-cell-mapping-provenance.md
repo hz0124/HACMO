@@ -12,12 +12,11 @@ before replaying its workload.
 | 4w batch 32 | `4w_8x8_rail_900` | 96 |
 | 16w batches 32, 64 | `16w_4x4_rail_500` | 96 |
 
-The request cap and, in some cells, the solve topology are therefore
-non-uniform across the published grid. This is a limitation of the historical
-experiment protocol. Replacing it with one uniform solve changes the results;
-the archived investigation found an average reduction of about 30.4% rather
-than the published 33.4% for that alternative. Such a run must be labeled as a
-new experiment.
+The [original AE archive](https://doi.org/10.5281/zenodo.22658850) records a
+smaller mean latency reduction when all eight cells shared one placement.
+The [fixed-budget experiment](../../hacmo/moe/README.md#offline-mapping-sensitivity)
+solves each topology separately. At 16w B16 and B128, both the request cap
+and the solver topology change relative to the conference runs.
 
 Each placement is derived from trace inputs by the released deterministic
 solver. The workflow verifies the canonical `expert_to_dies` SHA256 before
@@ -34,6 +33,4 @@ The protocol also checks prepared workload hashes for all four batch sizes.
 MoEnTwine uses its own placement; the manifest's per-cell label keeps result
 provenance aligned across methods.
 
-Future methodological comparisons should choose and report a consistent
-placement protocol. The conference reproduction retains the published cell
-settings, reference tables, and headline values.
+The conference workflow retains the per-cell settings and reference tables.
