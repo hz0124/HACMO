@@ -28,7 +28,7 @@
     "hacmo/Ablation2_new": "hacmo/moe",
     "hacmo/Ablation3": "hacmo/interconnect"
   },
-  "reference_data": "ae/expected-results is preserved byte-for-byte from the source archive",
+  "reference_data": "ae/expected-results matches the source archive except for the six Figure 9(e) context labels and the corresponding CSV checksum",
   "runtime_dependency_archive": {
     "doi": "10.5281/zenodo.22658850",
     "filename": "HACMO-AE-camera-ready-v1-linux-x86_64.tar.gz",

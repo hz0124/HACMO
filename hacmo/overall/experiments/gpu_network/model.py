@@ -156,7 +156,6 @@ def compare(network: dict, batches: list[int]):
                          - 61 * old / 1000)
             source = "retained_curve"
         else:
-            # Breakdown has a nominal 32K CSV key and uses the 16K TP1 lookup.
             key = "8k" if context == 8192 else "16k"
             attention = 61 * measured[key, batch] / 1000
             source = "TP1_" + key

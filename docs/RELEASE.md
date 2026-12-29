@@ -74,8 +74,8 @@ records.
 
 The three method namespaces changed from `Ablation1`, `Ablation2_new`, and
 `Ablation3` to `attention`, `moe`, and `interconnect`. Internal imports and path
-strings changed consistently. The reference tables and their metadata remain
-byte-for-byte archived, including historical path labels inside metadata.
+strings changed consistently. Only the six Figure 9(e) context labels and
+the corresponding CSV checksum differ from the archived reference files.
 
 Documentation, build entry points, editable-install metadata, and short CI
 checks were added or repaired. The environment preflight now rejects a missing

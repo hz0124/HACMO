@@ -90,8 +90,8 @@ conference row and is held fixed.
 For 8K and 16K, use the [fixed-top-2048 H200 measurement](../../../../ae/expected-results/tp1/source/tp1_gpu_measured_baseline.csv)
 taken at 32K. At 32K and 64K in the context sweep, preserve the
 [archived service-curve components](../../../../ae/expected-results/overall/simulated_layers.csv)
-after removing the original collective once. The breakdown row keeps its
-32K key and 16K lookup. No new projection or Indexer times are added.
+after removing the original collective once. The breakdown uses the 16K
+profile. No new projection or Indexer times are added.
 
 ## Results
 

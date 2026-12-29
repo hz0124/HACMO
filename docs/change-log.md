@@ -2,8 +2,7 @@
 
 ## Unreleased
 
-- Use the 16K profile for Figure 9(e) and match the [archived rows](RELEASE.md#reproduction-boundary)
-  by their recorded TP1 profile.
+- Align Figure 9(e) context labels with the 16K profile without changing performance values.
 - Remove the Rail latency cap from TP3 calibration. Four random-slice
   diagnostics change. Figure 12 is unchanged.
 
