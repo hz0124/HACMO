@@ -3,9 +3,11 @@
 ## Crossbar bandwidth allocation
 
 The crossbar in Section VII-A lets dies on each wafer edge share a fixed
-I/O bandwidth budget at different granularities. Algorithm 2 in Section VII-B
-assigns whole ports by marginal gain using queue and transit statistics.
-Figure 12 evaluates two other policies based on projected exit traffic.
+I/O bandwidth budget. Figure 12 models projected demand per window.
+[Algorithm 2](experiments/online/SideIO.cpp) in Section VII-B assigns
+whole ports from live queue and transit statistics in ASTRA-Sim.
+
+## Figure 12
 
 When most groups are active, assigning one port to each leaves few ports
 for hotspots. To balance service times, the Full configuration models
@@ -23,17 +25,27 @@ Across the [eight camera-ready configurations](../../ae/expected-results/tp3/tp3
 Full reduces total MoE latency by an average of 11.08% relative to
 Rail+Mapping and 4.64% relative to Crossbar.
 
-A separate [ASTRA-Sim replay](experiments/online/) compares Algorithm 2
-with four online allocation policies using the same TP2 traffic per batch.
+## Algorithm 2
+
+The [online replay](experiments/online/) compares `alg2_online` with fixed
+ports under the same traffic, port budget and arbitration clock. With
+each batch's TP2 traces, it reduces MoE latency in all eight configurations
+by 18.11% on average. The [input comparison](experiments/online/#traffic-inputs)
+also tests the original Figure 12 traffic matrices.
 
 ## Reproduction
 
-The Figure 12 scripts use the batch-64 TP2 pack and the
-[crossbar model](../../supernode_sim/plugins/crossbar.py).
+The [window model](scripts/probe_lane_allocation.py) uses B64 source counts
+and each batch's placement. It scales the simulated TP2 Rail communication
+time by the [modeled](../../supernode_sim/plugins/crossbar.py) policy-to-Rail
+time ratio. The [final pack](scripts/build_lane_level_final_pack.py) uses
+`lane_exit` for Full and adds the same expert compute time to both policies.
 
-Run from the repository root after the setup in the main README:
+Run from the repository root after setup. Figure 12 uses
+`ae/work/tp3/final/tp3_metrics.csv`.
 
 ```bash
+bash ae/run_full.sh tp2  # skip if ae/work/tp2/camera_ready_pack is ready
 bash ae/run_full.sh tp3
 ```
 
