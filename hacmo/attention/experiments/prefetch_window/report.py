@@ -103,8 +103,6 @@ def project_cp2(rows):
 
 def project_figure9a(rows):
     """Replace only the TP1 exposure in the archived DeepSeek 8K B32 decode point."""
-    from hacmo.overall.scripts.run_overall_rebuttal import ATTENTION_TP1_METHOD, MODELS
-
     cell = ("8k", 68, 32)
     group = [r for r in rows if (r["context"], int(r["side"]), int(r["batch"])) == cell]
     paired = {r["variant"]: r for r in group}
@@ -112,9 +110,17 @@ def project_figure9a(rows):
             and all(r["controls"] == "paired" for r in group),
             "Figure 9(a) requires all four paired leads for 8k,68,32")
 
-    tp1 = extract(read(REFERENCE / "tp1_audited_metrics.csv"), cell)
-    require(float(paired["frozen"]["lead_us"]) == float(tp1["O"]["preceding_phase_us_per_window"]),
-            "Frozen lead differs from the TP1 reference")
+    yield from estimate_figure9a({name: paired[name] for name in ORDER})
+
+
+def estimate_figure9a(paired):
+    """Hold all other components fixed and substitute the B and O exposures."""
+    from hacmo.overall.scripts.run_overall_rebuttal import ATTENTION_TP1_METHOD, MODELS
+
+    tp1 = extract(read(REFERENCE / "tp1_audited_metrics.csv"), ("8k", 68, 32))
+    if "frozen" in paired:
+        require(float(paired["frozen"]["lead_us"]) == float(tp1["O"]["preceding_phase_us_per_window"]),
+                "Frozen lead differs from the TP1 reference")
     overall = read(REFERENCE.parents[1] / "overall/simulated_layers.csv")
     keys = {"dgx", "ls_vllm", "hacmo"}
     point = [r for r in overall if r["scenario"] == "model_compare" and r["model_key"] == "deepseek_v32"
@@ -124,8 +130,7 @@ def project_figure9a(rows):
     require(len(point) == len(keys) and set(base) == keys and len({r["global_batch"] for r in point}) == 1,
             "Missing or inconsistent Figure 9(a) references")
     layers = MODELS["deepseek_v32"].layers
-    for name in ORDER:
-        row = paired[name]
+    for name, row in paired.items():
         lead = float(row["lead_us"])
         require(math.isfinite(lead) and lead >= 0, "Invalid lead time")
         ms = base.copy()

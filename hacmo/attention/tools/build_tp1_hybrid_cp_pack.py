@@ -8,6 +8,7 @@ import csv
 import hashlib
 import json
 import os
+import shlex
 import sys
 from collections import defaultdict
 from dataclasses import asdict, dataclass
@@ -362,6 +363,7 @@ def _write_report(
     source_root: Path,
     summary_rows: list[dict[str, object]],
     cp2_us: float,
+    command: str,
 ) -> Path:
     s_reductions = [float(row["S_vs_C_latency_reduction_pct"]) for row in summary_rows]
     o_reductions = [float(row["O_vs_S_latency_reduction_pct"]) for row in summary_rows]
@@ -420,7 +422,7 @@ def _write_report(
             "## Reproduction",
             "",
             "```bash",
-            "bash hacmo/attention/scripts/run_tp1_hybrid_cp_pack.sh",
+            command,
             "```",
         ]
     )
@@ -533,7 +535,13 @@ def build_pack(args: argparse.Namespace) -> Path:
         json.dumps({**validation, "source_validation_status": "ok"}, indent=2) + "\n",
         encoding="utf-8",
     )
-    report_path = _write_report(output_root, source_root, summary_rows, cp2_us)
+    command = "bash hacmo/attention/scripts/run_tp1_hybrid_cp_pack.sh"
+    phase = source_metadata.get("preceding_phase", {})
+    if phase.get("method") == "full_tp2":
+        wrapper_path = Path("ae/run_full.sh").resolve()
+        command = shlex.join(["bash", "ae/run_full.sh", "tp1-full-moe", "--tp3",
+                              os.path.relpath(phase["source_csv"])])
+    report_path = _write_report(output_root, source_root, summary_rows, cp2_us, command)
 
     outputs = [long_csv, summary_csv, *figures, metadata_path, validation_path, report_path]
     input_hashes = {

@@ -29,15 +29,8 @@ def read(path):
 
 
 def durations(batch, phase, tp3):
-    rows = [r for r in tp3 if r["bar_key"] == "full_tp2" and
-            r["topology"] == TOPOLOGY and float(r["batch_per_die"]) == batch]
-    require(len(rows) == 1, f"Expected one full_tp2 row for B{batch}")
-    row = rows[0]
-    comm, total, compute = (float(row[k]) for k in ("communication_us", "total_us", "compute_us"))
-    dispatch, combine = float(row["dispatch_us"]), float(row["combine_us"])
-    require(all(math.isfinite(x) and x > 0 for x in (comm, total, compute, dispatch, combine, phase[batch]))
-            and abs(total - compute - comm) <= 2e-6 and abs(comm - dispatch - combine) <= 2e-6,
-            "Invalid TP3 times")
+    total, comm = tp1.tp3_layer_times(tp3, topology=TOPOLOGY, batch=batch)
+    require(math.isfinite(phase[batch]) and phase[batch] > 0, "Invalid frozen window")
     return dict(communication=comm, full=total, frozen=phase[batch], zero=0.0)
 
 
@@ -50,16 +43,21 @@ def extract(rows, cell):
     return methods
 
 
-def verify(cell, controls, ref, lead):
+def verify_inputs(cell, controls, ref, lead):
     for key, row in controls.items():
         for field in ("mapping_fingerprint", "hardware_fingerprint", "logical_accesses",
                       "prefetched_accesses", "hbm_dram_bytes", "astra_communication_bytes"):
             require(row[field] == ref[key][field], f"{cell}/{key} differs for {field}")
-        require(int(row["sampled_windows"]) == 6 and
-                float(row["preceding_phase_us_per_window"]) == lead and
-                math.isclose(float(row["mean_exposed_us"]), float(ref[key]["mean_exposed_us"]),
+        require(int(row["sampled_windows"]) == 6 and float(row["preceding_phase_us_per_window"]) == lead,
+                f"Unexpected sampling or lead time for {cell}/{key}")
+
+
+def verify(cell, controls, ref, lead):
+    verify_inputs(cell, controls, ref, lead)
+    for key, row in controls.items():
+        require(math.isclose(float(row["mean_exposed_us"]), float(ref[key]["mean_exposed_us"]),
                              rel_tol=0, abs_tol=0.05 * float(ref[key]["mean_exposed_us"])),
-                f"Unexpected sampling, lead time or latency for {cell}/{key}")
+                f"Unexpected frozen latency for {cell}/{key}")
 
 
 def prepare(args):

@@ -5,12 +5,35 @@ six TP1 windows. It keeps mappings and prefetch decisions fixed and excludes
 competing MoE traffic. A [separate replay](../prefetch_contention/) models
 contention for HBM and mesh bandwidth.
 
-## Run
-
 Use the Linux environment, simulators and data archive described in the
 [reproduction guide](../../../../docs/REPRODUCING.md). The default TP3 table
 is already in the checkout. This experiment needs no additional MoE traces.
 Run from the repository root.
+
+## Full MoE layer
+
+Rebuild B, C, S and O directly from the measured profiles with one shared
+lead per batch. No prior TP1 run or frozen window CSV is needed. The runner
+checks mappings, hardware and traffic against the archived TP1 metrics
+before reporting the new latencies.
+
+```bash
+bash ae/run_full.sh tp1-full-moe --cell 8k,68,32 --out ae/work/full_moe_b32
+bash ae/run_full.sh tp1-full-moe
+```
+
+The second command runs all 12 cells under `ae/work/tp1-full-moe/` and
+builds the 16-point Figure 10 table in `final/csv/tp1_hybrid_cp2_summary.csv`.
+Use a fresh output directory for each run. Both commands write `summary.csv`
+and a [Figure 9(a) estimate](#figure-9a-estimate-at-deepseek-8k-b32) for
+the 8K, 68×68, B32 point. Only the exposed attention times change in that
+estimate. The default `tp1` and `all` stages keep the original windows.
+
+The lead comes from TP3's `full_tp2.total_us`. Pass
+`--tp3 ae/work/tp3/final/tp3_metrics.csv` to use a regenerated table.
+`source/metadata.json` records its digest and the per-batch durations.
+
+## Four-window replay
 
 ```bash
 export LD_LIBRARY_PATH="$PWD/build/third_party/ramulator2-src:$PWD/ae-env/lib:${LD_LIBRARY_PATH:-}"

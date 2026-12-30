@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Add an optional [TP1 run](../hacmo/attention/experiments/prefetch_window/#full-moe-layer) using the modeled MoE layer duration as the prefetch window.
 - Add an [online ASTRA-Sim comparison](../hacmo/interconnect/experiments/online/) of Algorithm 2 and four bandwidth allocation policies.
 - Add a [fixed-budget MoE sensitivity experiment](../hacmo/moe/experiments/mapping_budget.md) with one placement per topology.
 - Align Figure 9(e) context labels with the 16K profile without changing performance values.

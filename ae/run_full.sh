@@ -181,6 +181,7 @@ python ae/check_env.py --full || {
 
 case "${STAGE}" in
   tp1) run_stage tp1 run_tp1 ;;
+  tp1-full-moe) run_stage tp1-full-moe python -m hacmo.attention.experiments.prefetch_window.full_moe "${@:2}" ;;
   tp2) run_stage tp2 run_tp2 ;;
   tp3) run_stage tp3 run_tp3 ;;
   overall) run_stage overall run_overall ;;
@@ -192,7 +193,7 @@ case "${STAGE}" in
     run_stage overall run_overall
     run_stage results build_paper_results
     ;;
-  *) echo "Usage: bash ae/run_full.sh [all|tp1|tp2|tp3|overall|results]" >&2; exit 2 ;;
+  *) echo "Usage: bash ae/run_full.sh [all|tp1|tp1-full-moe|tp2|tp3|overall|results]" >&2; exit 2 ;;
 esac
 
 report

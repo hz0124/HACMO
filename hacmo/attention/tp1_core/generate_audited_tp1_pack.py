@@ -8,6 +8,7 @@ import csv
 import gzip
 import hashlib
 import json
+import math
 from collections import Counter, defaultdict
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import asdict, dataclass, replace
@@ -147,9 +148,33 @@ def _hardware_fingerprint(hardware: HardwareConfig, rows: int, cols: int) -> str
     return hashlib.sha256(encoded).hexdigest()
 
 
+def tp3_layer_times(
+    rows: Sequence[Mapping[str, str]], *, topology: str, batch: int
+) -> tuple[float, float]:
+    """Return the full and communication-only MoE windows in microseconds."""
+    matches = [r for r in rows if r["bar_key"] == "full_tp2" and
+               r["topology"] == topology and float(r["batch_per_die"]) == batch]
+    if len(matches) != 1:
+        raise ValueError(f"Expected one full_tp2 row for {topology}/B{batch}")
+    row = matches[0]
+    if row["batch_scope"] != "per_die" or float(row["batch_size"]) != batch:
+        raise ValueError(f"Inconsistent TP3 batch scope for B{batch}")
+    fields = ("total_us", "compute_us", "communication_us", "dispatch_us", "combine_us")
+    total, compute, comm, dispatch, combine = (float(row[k]) for k in fields)
+    if (not all(math.isfinite(x) and x > 0 for x in (total, compute, comm, dispatch, combine))
+            or abs(total - compute - comm) > 2e-6 or abs(comm - dispatch - combine) > 2e-6):
+        raise ValueError(f"Invalid TP3 times for B{batch}")
+    return total, comm
+
+
 def _load_preceding_phase_us(
     csv_path: Path, *, topology: str, method: str, batches: Sequence[int]
 ) -> dict[int, float]:
+    if method == "full_tp2":
+        with csv_path.open(newline="", encoding="utf-8-sig") as stream:
+            rows = list(csv.DictReader(stream))
+        return {b: tp3_layer_times(rows, topology=topology, batch=b)[0] for b in batches}
+
     selected: dict[int, float] = {}
     with csv_path.open(encoding="utf-8") as stream:
         for row in csv.DictReader(stream):
@@ -1270,7 +1295,9 @@ def generate_pack(args: argparse.Namespace) -> Path:
         "sampled_decode_steps": args.decode_steps,
         "sample_order": "decode step major, then layer; cache/LRU state replays every layer while only requested layers enter the timed simulator",
         "preceding_phase": {
-            "role": "identical frozen overlap window for every TP1 method",
+            "role": ("TP3 full_tp2.total_us for every TP1 method"
+                     if args.preceding_phase_method == "full_tp2"
+                     else "identical frozen overlap window for every TP1 method"),
             "source_csv": str(tp2_csv),
             "source_sha256": _sha256(tp2_csv),
             "topology": args.preceding_phase_topology,
