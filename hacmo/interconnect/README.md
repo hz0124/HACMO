@@ -23,6 +23,9 @@ Across the [eight camera-ready configurations](../../ae/expected-results/tp3/tp3
 Full reduces total MoE latency by an average of 11.08% relative to
 Rail+Mapping and 4.64% relative to Crossbar.
 
+A separate [ASTRA-Sim replay](experiments/online/) compares Algorithm 2
+with four online allocation policies using the same TP2 traffic per batch.
+
 ## Reproduction
 
 The Figure 12 scripts use the batch-64 TP2 pack and the
