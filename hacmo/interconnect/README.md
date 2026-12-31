@@ -3,9 +3,9 @@
 ## Crossbar bandwidth allocation
 
 The crossbar in Section VII-A lets dies on each wafer edge share a fixed
-I/O bandwidth budget. Figure 12 models projected demand per window.
-[Algorithm 2](experiments/online/SideIO.cpp) in Section VII-B assigns
-whole ports from live queue and transit statistics in ASTRA-Sim.
+I/O bandwidth budget. Figure 12 models lane shares from projected traffic.
+[Algorithm 2](experiments/online/SideIO.cpp) in Section VII-B assigns whole
+ports from live queue and transit statistics.
 
 ## Figure 12
 
@@ -27,11 +27,11 @@ Rail+Mapping and 4.64% relative to Crossbar.
 
 ## Algorithm 2
 
-The [online replay](experiments/online/) compares `alg2_online` with fixed
-ports under the same traffic, port budget and arbitration clock. With
-each batch's TP2 traces, it reduces MoE latency in all eight configurations
-by 18.11% on average. The [input comparison](experiments/online/#traffic-inputs)
-also tests the original Figure 12 traffic matrices.
+In [ASTRA-Sim](experiments/online/), Algorithm 2 reduces MoE latency by
+18.11% on average across all eight configurations compared with fixed
+ports using the same TP2 traces, bandwidth and arbitration clock.
+The [traffic comparison](experiments/online/#traffic-inputs) also replays
+the Figure 12 window matrices.
 
 ## Reproduction
 

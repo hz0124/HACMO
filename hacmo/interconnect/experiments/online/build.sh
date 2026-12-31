@@ -4,6 +4,10 @@ set -euo pipefail
 here=$(cd "$(dirname "$0")" && pwd)
 root=$(cd "$here/../../../.." && pwd)
 out=${1:?Specify a new experiment directory}
+if [[ $# -gt 2 || ( $# == 2 && $2 != --buffered ) ]]; then
+    echo "Usage: bash build.sh OUT [--buffered]" >&2
+    exit 2
+fi
 mkdir -p "$out"
 cd "$out"
 mkdir source bin tests
@@ -19,6 +23,10 @@ build_backend() {
     cp "$build/bin/AstraSim_Analytical_Congestion_Aware" "bin/$1"
 }
 build_backend stock
+# Optional host-side ET buffering for repeated replays on a shared filesystem.
+if [[ ${2:-} == --buffered ]]; then
+    patch -d source -p1 --fuzz=0 --batch < "$here/buffer.patch"
+fi
 net=source/astra-sim/extern/network_backend/analytical
 patch -d source -p1 --fuzz=0 --batch < "$here/astra.patch"
 cp "$here/SideIO.h" "$net/include/astra-network-analytical/congestion_aware/"

@@ -1,0 +1,57 @@
+--- a/astra-sim/extern/graph_frontend/chakra/src/feeder_v3/et_feeder.h
++++ b/astra-sim/extern/graph_frontend/chakra/src/feeder_v3/et_feeder.h
+@@ -3,0 +4 @@
++#include <array>
+@@ -4,0 +6 @@
++#include <sstream>
+@@ -35,2 +37 @@
+-      : chakra_file(file_path, std::ios::binary | std::ios::in | std::ios::app),
+-        _feeder_id(_feeder_id_cnt++),
++      : _feeder_id(_feeder_id_cnt++),
+@@ -38 +39,2 @@
+-    if (!chakra_file.is_open())
++    std::ifstream input(file_path, std::ios::binary);
++    if (!input)
+@@ -39,0 +42,3 @@
++    std::ostringstream buf;
++    buf << input.rdbuf();
++    chakra_file.str(buf.str());
+@@ -47 +51,0 @@
+-    chakra_file.close();
+@@ -67 +71,4 @@
+-  std::ifstream chakra_file;
++  // The trace is immutable. Cache decoded nodes per rank to avoid random
++  // reads of shared files. Issue order still comes from the dependency graph.
++  std::istringstream chakra_file;
++  std::array<std::shared_ptr<const ChakraNode>, 1024> nodes{};
+--- a/astra-sim/extern/graph_frontend/chakra/src/feeder_v3/et_feeder.cpp
++++ b/astra-sim/extern/graph_frontend/chakra/src/feeder_v3/et_feeder.cpp
+@@ -76,17 +76,11 @@
+-  auto key = std::make_tuple(this->_feeder_id, node_id);
+-  auto node = ETFeeder::_node_cache.get_or_null_locked(key);
+-  if (node) {
+-    // hit
+-    return node;
+-  }
+-
+-  // miss
+-  if (this->index_map.find(node_id) == this->index_map.end())
+-    throw std::runtime_error(
+-        "Node " + std::to_string(node_id) + " not found in index");
+-  auto& pos = this->index_map[node_id];
+-  this->chakra_file.seekg(pos);
+-  ChakraNode node_msg;
+-  ProtobufUtils::readMessage<ChakraNode>(this->chakra_file, node_msg);
+-  ETFeeder::_node_cache.put(key, node_msg);
+-  return ETFeeder::_node_cache.get_locked(key);
++  auto& slot = nodes.at(node_id % nodes.size());
++  if (slot && slot->id() == node_id)
++    return slot;
++  chakra_file.clear();
++  chakra_file.seekg(index_map.at(node_id));
++  auto node = std::make_shared<ChakraNode>();
++  if (!ProtobufUtils::readMessage<ChakraNode>(chakra_file, *node) ||
++      node->id() != node_id)
++    throw std::runtime_error("Bad buffered ET node");
++  slot = node;
++  return slot;

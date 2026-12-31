@@ -30,18 +30,22 @@ def trace_dir(tp2, topology, batch):
     )
 
 
-def verify(tp2, jobs):
+def fingerprint(directory):
+    """Hash all data and control traces in stable filename order."""
     names = sorted(f"{prefix}.{rank}.et" for prefix in PREFIXES for rank in range(256))
+    if sorted(p.name for p in directory.glob("*.et")) != names:
+        raise ValueError(f"Expected 512 traces in {directory}")
+    digest = hashlib.sha256()
+    for name in names:
+        digest.update(hashlib.sha256((directory / name).read_bytes()).digest())
+    return digest.hexdigest()
 
+
+def verify(tp2, jobs):
     def check(cell):
         directory = trace_dir(tp2, *cell)
-        if sorted(p.name for p in directory.glob("*.et")) != names:
-            raise ValueError(f"Expected 512 TP2 traces in {directory}. Run bash ae/run_full.sh tp2.")
-        digest = hashlib.sha256()
-        for name in names:
-            digest.update(hashlib.sha256((directory / name).read_bytes()).digest())
-        if digest.hexdigest() != _EXPECTED[cell]:
-            raise ValueError(f"TP2 trace checksum mismatch in {directory}: {digest.hexdigest()}")
+        if fingerprint(directory) != _EXPECTED[cell]:
+            raise ValueError(f"TP2 trace checksum mismatch in {directory}. Run bash ae/run_full.sh tp2.")
 
     with ThreadPoolExecutor(max_workers=jobs) as pool:
         list(pool.map(check, _EXPECTED))

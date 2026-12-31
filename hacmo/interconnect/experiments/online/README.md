@@ -28,15 +28,10 @@ ordering with online `lane_exit`.
 
 ## Traffic inputs
 
-The [recorded timings](matched.csv) cover five input sets. The [replay](replay.py)
-regenerates the online policies and controls on T. A, L, P, R and the
-offline window plans are provided as timings only.
-
-For A, summing per-step dispatch and combine matrices matched all 128
-Figure 12 window pairs (16 eight-step windows per configuration). The
-projection specifies byte counts but no packet arrival times, so A sends
-each window as one round. Each row keeps the target batch's placement and
-expert compute time fixed.
+The [matched replay](replay_matched.py) keeps each target batch's placement
+and expert compute time fixed. It checks all 128 Figure 12 windows against
+the per-step traffic. The projection specifies bytes without arrival
+times, so A sends each eight-step window as one round.
 
 | Replay | Traffic and routing | Window lane vs. archived Rail¹ | Algorithm 2 vs. matched fixed ports |
 | --- | --- | ---: | ---: |
@@ -46,13 +41,12 @@ expert compute time fixed.
 | R | Each batch's own source counts | 17.98% | 22.03% |
 | T | TP2 cost-aware replica selection, as in the results above | 14.71% | 18.11% |
 
-¹ For the window diagnostic, apply the projected shares in ASTRA-Sim.
-Scale archived Rail communication by the ratio of `plan_lane` to native
-Rail (`off`) communication on that input, then add archived compute once.
-Switching from the original projection to A changes injection, routing,
-link timing and queueing. A window plan can also delay packets until
-their grants become available. On T, switching to live lane shares gives
-18.72% and switching to online whole ports gives 17.60% against Rail+Mapping.
+¹ Only `plan_lane` reads the [precomputed shares](traffic.py). Each edge
+serves the earliest window at its queue heads. Packets may wait for their
+window's grants. Scale archived Rail communication by the ratio of
+`plan_lane` to native Rail (`off`) communication on that input, then add
+expert compute once. A changes injection, routing, link timing and queueing
+relative to the original projection.
 
 The last column uses the replay times directly, with no Rail scaling.
 Algorithm 2 is faster than fixed ports at all eight points in each row.
@@ -91,32 +85,37 @@ DeepSeek HACMO across 58 routed layers in the
 
 ## Reproduce
 
-From the repository root, summarize the included timings with Python 3.10+.
+To summarize the included [online](timings.csv) and [matched](matched.csv)
+timings, run from the repository root with Python 3.10+.
 
 ```bash
 exp=hacmo/interconnect/experiments/online
 python "$exp/summarize.py" --matched
 ```
 
-`--matched` recomputes the table, checks that P and R agree at B64 and
-compares T's recorded trace hashes and five shared timings with
-[the trace manifest](prepare.py) and [the replay table](timings.csv).
-
 For a fresh simulation, follow the [setup instructions](../../../../docs/REPRODUCING.md)
-on Linux x86-64, install `libtcmalloc-minimal4` and run
-`bash ae/run_full.sh tp2` once. Keep its per-batch traces in place.
-Use a new output directory for each replay.
+on Linux x86-64 and install `libtcmalloc-minimal4`. Keep the TP2 samples,
+placements and traces in place. Use a new output directory.
 
 ```bash
 exp=hacmo/interconnect/experiments/online
 out=ae/work/online
 ulimit -n 8192
-bash "$exp/build.sh" "$out"
+bash ae/run_full.sh tp2  # skip if the full TP2 output is ready
+bash "$exp/build.sh" "$out" --buffered
 python "$exp/replay.py" --work "$out" --jobs 4
-python "$exp/summarize.py" "$out/timings.csv" --matched
+python "$exp/replay_matched.py" --work "$out" --jobs 4
+python "$exp/summarize.py" "$out/timings.csv" --matched "$out/matched.csv"
 ```
 
-The build applies [the network hooks](astra.patch) only to a private source
-copy and tests the [allocator](SideIO.cpp). The replay verifies all 4,096
-trace files and checks the unmodified and disabled-controller timings rank
-by rank. The final command compares all eight rows with the included timings.
+The build tests the [allocator](SideIO.cpp) in a private ASTRA-Sim copy.
+Optional `--buffered` caches immutable traces in host memory for the
+instrumented binary. The stock binary retains the original reader.
+
+- `replay.py` regenerates the online comparison on T and checks stock and
+  disabled-controller timings rank by rank.
+- `replay_matched.py` rebuilds A, L, P and R, uses the original T traces
+  and generates offline plans for all five sets. It verifies 40 trace
+  fingerprints, runs five policies plus an idle control per input and
+  checks all 40 output rows. P and R must agree rank by rank at B64.
+  This command can also run independently after the build.
