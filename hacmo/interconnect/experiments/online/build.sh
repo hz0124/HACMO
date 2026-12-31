@@ -27,10 +27,12 @@ build_backend online
 
 g++ -std=c++17 -O3 -DNDEBUG -I"$net/include/astra-network-analytical" -I"$net/include" \
     "$here/selftest.cpp" "$build/lib/libAnalytical_Congestion_Aware.a" -o bin/selftest
-for test in exact direct corner late hold tail transit assist plain; do
+for test in exact direct corner late hold tail transit assist plain plan plan_fifo; do
     policy=alg2_online
     if [[ $test == plain ]]; then policy=alg2_no_reuse; fi
+    if [[ $test == plan* ]]; then policy=plan_lane; fi
     mkdir "tests/$test"
-    (cd "tests/$test" && ALG_POLICY="$policy" ALG_NS=20 ALG_PIPE=20 ALG_BETA=0.5 ALG_EPS=0.01 \
+    (cd "tests/$test" && ALG_POLICY="$policy" ALG_PLAN="$PWD/plan.txt" \
+        ALG_NS=20 ALG_PIPE=20 ALG_BETA=0.5 ALG_EPS=0.01 \
         ../../bin/selftest "$test")
 done

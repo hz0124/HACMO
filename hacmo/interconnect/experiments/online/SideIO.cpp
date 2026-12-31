@@ -28,7 +28,7 @@ static void require(bool ok, const char *msg) {
     }
 }
 static F total(const Vec &v) { return accumulate(v.begin(), v.end(), F(0)); }
-enum Mode { OFF, FIXED, PORT, GP, GL, LANE, ALG };
+enum Mode { OFF, FIXED, PORT, GP, GL, LANE, ALG, PLAN };
 // Solve one side from a single snapshot. x is in port equivalents.
 // For a grant of size u, the marginal cost decrease is d*u/(z*(z+u)),
 // z = x + epsilon. The common factor u cancels in the comparison.
@@ -87,6 +87,7 @@ struct Bin {
     Q up, down;
     U transit = 0;
     int sides = 0;
+    int window = 0;
     F rate = 0, occupied = 0;
     F weight() const { return 1.L / sides; }
 };
@@ -106,6 +107,26 @@ struct Controller {
     F beta, eps, speed; // alpha = 1. Speed is bytes/ns per port.
     Mode mode;
     bool reuse;
+    int firstStep = 112, span = 1, windows = 16;
+    vector<Vec> grants;
+    void load_plan() {
+        const char *path = getenv("ALG_PLAN");
+        require(path && path[0] == '/', "expected absolute ALG_PLAN path");
+        ifstream in(path);
+        require((in >> span >> windows) && ((span == 1 && (windows == 2 || windows == 16)) ||
+                                           (span == 8 && windows == 2)), "plan dimensions");
+        grants.resize(windows * ne);
+        for (auto &x : grants) {
+            for (int i = 0; i < k; ++i)
+                require((in >> x[i]) && x[i] > 0, "plan entries");
+            require(fabsl(total(x) - k) < 1e-9L, "plan budget");
+        }
+        require((in >> ws).eof(), "extra plan entries");
+    }
+    int front(const Q &q) const {
+        return q.fifo.empty() ? windows : q.fifo.front().ch->step / span;
+    }
+    int first(const Bin &b) const { return min(front(b.up), front(b.down)); }
     Edge edge[64];
     Bin bin[256];
     Stats step[17]; // 16+control
@@ -137,8 +158,16 @@ struct Controller {
         bw = k == 4 ? 500 : 900;
         speed = bw_GBps_to_Bpns(bw);
         string name = getenv("ALG_POLICY") ? getenv("ALG_POLICY") : "off";
+        if (const char *step = getenv("ALG_FIRST_STEP")) {
+            require(string(step) == "0" || string(step) == "112", "first step");
+            firstStep = atoi(step);
+        }
         if (name == "off")
             mode = OFF;
+        else if (name == "plan_lane") {
+            mode = PLAN;
+            load_plan();
+        }
         else if (name == "rail_budget")
             mode = FIXED;
         else if (name == "port_exit")
@@ -211,11 +240,14 @@ struct Controller {
         wake();
         return true;
     }
-    F serve(Q &q, F rate, bool tx) {
+    F serve(Q &q, F rate, bool tx, int window) {
         if (rate <= 0 || q.fifo.empty())
             return 0;
         F cap = rate * period, used = 0;
         while (!q.fifo.empty() && used < cap) {
+            // Do not spend the rest of this slot on the next window's FIFO head.
+            if (mode == PLAN && front(q) != window)
+                break;
             auto &p = q.fifo.front();
             F take = min(p.left, cap - used);
             p.left -= take;
@@ -327,18 +359,32 @@ struct Controller {
         for (int j = 0; j < ne; ++j) {
             Edge &e = edge[j];
             Vec q{}, t{};
+            int window = windows;
             for (int i = 0; i < k; ++i) {
                 auto &b = bin[e.die[i]];
                 q[i] = (b.up.bytes + b.down.bytes) * b.weight();
                 t[i] = b.transit * b.weight();
+                if (mode == PLAN)
+                    window = min(window, first(b));
             }
-            e.x = allocate(mode, k, bw / 50, beta, eps, q, t);
+            // Only the offline control sees the precomputed grants. Each edge
+            // serves the earliest window at its FIFO heads, including corners.
+            if (mode == PLAN)
+                e.x = window == windows ? Vec{} : grants[window * ne + j];
+            else
+                e.x = allocate(mode, k, bw / 50, beta, eps, q, t);
             if (total(q) > 0) {
                 ++active;
                 bool diff = false;
                 for (int i = 0; i < k; ++i) {
                     diff |= fabsl(e.x[i] - 1) > 1e-12L;
-                    bin[e.die[i]].rate += e.x[i] * speed;
+                    auto &b = bin[e.die[i]];
+                    if (mode == PLAN) {
+                        if (first(b) != window)
+                            continue;
+                        b.window = window;
+                    }
+                    b.rate += e.x[i] * speed;
                 }
                 nonuniform += diff;
                 if (samples < 32 || (active % 200003 == 0 && samples < 128)) {
@@ -362,7 +408,7 @@ struct Controller {
                     blocked[u] = false;
                     ++resumed;
                 }
-                F tx = serve(b.up, b.rate, true), rx = serve(b.down, b.rate, false);
+                F tx = serve(b.up, b.rate, true, b.window), rx = serve(b.down, b.rate, false, b.window);
                 b.occupied = max(tx, rx); // One full-duplex pair, NOT two grants.
                 again |= !b.up.fifo.empty() || !b.down.fifo.empty();
             }
@@ -421,7 +467,7 @@ struct Controller {
             require(s.count == s.callbacks && s.bytes == s.delivered && s.cross == s.tx &&
                         s.cross == s.rx && s.expectedMesh == s.mesh + s.assisted,
                     "conservation");
-            f << (i == 16 ? -1 : i + 112) << ',' << s.count << ',' << s.bytes << ',' << s.callbacks
+            f << (i == 16 ? -1 : i + firstStep) << ',' << s.count << ',' << s.bytes << ',' << s.callbacks
               << ',' << s.delivered << ',' << s.cross << ',' << s.expectedMesh << ',' << s.mesh
               << ',' << s.assisted << ',' << s.tx << ',' << s.rx << ',' << s.transit << ','
               << s.first << ',' << s.last << '\n';
@@ -442,6 +488,7 @@ void SideIO::inject(Chunk &c, int a, int b, int tag, int hops) {
     c.orig = a;
     c.final_id = b;
     c.step = tag < 500000000 ? tag / 1000000 : -1;
+    require(c.step < C.span * C.windows, "step outside plan");
     int i = c.step < 0 ? 16 : c.step;
     U bytes = c.get_size();
     require(i >= 0 && i <= 16 &&
